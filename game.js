@@ -1700,8 +1700,30 @@
       ctx.closePath();
       ctx.fill();
 
+      // Dynamic mist ribbons drifting gently across canopy
+      ctx.save();
+      for (let m = 0; m < 2; m++) {
+        const mistY = h * (0.44 + m * 0.16);
+        const mistShift = Math.sin(time * (0.28 + m * 0.14) + m * 2) * 35;
+        const mistGrad = ctx.createLinearGradient(0, mistY - 26, 0, mistY + 34);
+        mistGrad.addColorStop(0, "rgba(180, 255, 225, 0)");
+        mistGrad.addColorStop(0.5, isFever ? "rgba(255, 160, 235, 0.08)" : "rgba(160, 255, 220, 0.055)");
+        mistGrad.addColorStop(1, "rgba(0, 0, 0, 0)");
+        ctx.fillStyle = mistGrad;
+        ctx.beginPath();
+        ctx.moveTo(0, mistY + 32);
+        for (let x = 0; x <= w + 40; x += 48) {
+          ctx.lineTo(x, mistY + Math.sin((x + mistShift) * 0.01 + time * 0.7) * 10);
+        }
+        ctx.lineTo(w, mistY + 34);
+        ctx.closePath();
+        ctx.fill();
+      }
+      ctx.restore();
+
       for (let i = 0; i < this.trees.length; i++) {
         const t = this.trees[i];
+        const canopySwayX = Math.sin(time * 0.65 + i * 1.1) * 3.5;
         ctx.fillStyle = pal.trunk;
         ctx.fillRect(t.x - t.width * 0.5, 0, t.width, h);
 
@@ -1710,7 +1732,7 @@
 
         ctx.fillStyle = pal.hillNear;
         ctx.beginPath();
-        ctx.arc(t.x, 18, t.canopyR, 0, Math.PI * 2);
+        ctx.arc(t.x + canopySwayX, 18, t.canopyR + Math.sin(time * 0.9 + i) * 2.5, 0, Math.PI * 2);
         ctx.fill();
 
         ctx.fillStyle = t.hue;
@@ -1719,7 +1741,7 @@
         ctx.globalAlpha = 1;
       }
 
-      this.renderPredatorEyes(ctx);
+      this.renderPredatorEyes(ctx, time);
       if (isPlaying && this.level.activeWatchers) {
         this.renderWatcherZones(ctx, time);
       }
@@ -1739,9 +1761,10 @@
       }
     }
 
-    renderPredatorEyes(ctx) {
+    renderPredatorEyes(ctx, time) {
       const tx = this.trackX || this.width * 0.5;
       const ty = this.trackY || this.height * 0.5;
+      const nowT = time || 0;
 
       for (let i = 0; i < this.predators.length; i++) {
         const pr = this.predators[i];
@@ -1749,14 +1772,30 @@
 
         ctx.save();
         ctx.translate(pr.x, pr.y);
-        ctx.fillStyle = "rgba(2, 14, 10, 0.65)";
+        // Camouflage leaf bush framing predator eyes
+        ctx.fillStyle = "rgba(2, 16, 11, 0.72)";
         ctx.beginPath();
-        ctx.ellipse(0, 0, 34, 18, 0, 0, Math.PI * 2);
+        ctx.ellipse(0, 0, 36, 19, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "rgba(18, 62, 42, 0.55)";
+        ctx.beginPath();
+        ctx.ellipse(-22, -6, 12, 6, -0.45, 0, Math.PI * 2);
+        ctx.ellipse(22, -6, 12, 6, 0.45, 0, Math.PI * 2);
         ctx.fill();
 
         const eyeColor = pr.watcher
           ? (pr.watchState === "observing" ? "#ff4d5a" : (pr.watchState === "warning" ? "#ffd93d" : pr.color))
           : pr.color;
+
+        if (pr.watcher && pr.watchState !== "dormant") {
+          const ringPulse = (nowT * (pr.watchState === "observing" ? 1.8 : 1.0)) % 1;
+          ctx.strokeStyle = eyeColor;
+          ctx.globalAlpha = (1 - ringPulse) * 0.55;
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.ellipse(0, 0, 32 + ringPulse * 24, 18 + ringPulse * 14, 0, 0, Math.PI * 2);
+          ctx.stroke();
+        }
 
         ctx.globalAlpha = pr.visibility;
         let dx = pr.calm ? 0 : clamp((tx - pr.x) / 300, -1, 1) * 3.5;
@@ -1767,6 +1806,9 @@
           dx = clamp((targetCenter - pr.x) / 280, -1, 1) * 4;
           dy = 2.5;
         }
+        const pupilW = pr.watcher && pr.watchState === "observing"
+          ? 2.8 + Math.sin(nowT * 14) * 0.5
+          : (pr.watcher && pr.watchState === "warning" ? 2.4 : 1.9);
         const eyeOffsets = [-12, 12];
 
         for (let e = 0; e < 2; e++) {
@@ -1783,7 +1825,7 @@
             ctx.shadowColor = eyeColor;
             ctx.shadowBlur = pr.watcher && pr.watchState !== "dormant" ? 16 : 10;
             ctx.beginPath();
-            ctx.ellipse(ex, 0, 8, 5, e === 0 ? 0.16 : -0.16, 0, Math.PI * 2);
+            ctx.ellipse(ex, 0, 8.2, 5.2, e === 0 ? 0.16 : -0.16, 0, Math.PI * 2);
             ctx.fill();
             ctx.shadowBlur = 0;
 
@@ -1793,7 +1835,12 @@
 
             ctx.fillStyle = CONFIG.INK;
             ctx.beginPath();
-            ctx.ellipse(ex + dx, dy, 2, 4.2, 0, 0, Math.PI * 2);
+            ctx.ellipse(ex + dx, dy, pupilW, 4.3, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillStyle = "rgba(255, 255, 255, 0.8)";
+            ctx.beginPath();
+            ctx.arc(ex + dx - 1, dy - 1.5, 1.1, 0, Math.PI * 2);
             ctx.fill();
           }
         }
@@ -2038,6 +2085,18 @@
         ctx.fill();
         ctx.stroke();
 
+        // Motion-blur spin arcs when flywheel spins fast (> 6,200 RPM)
+        if (fw.rpm > 6200) {
+          ctx.strokeStyle = fw.rpm >= fw.redlineRpm ? "rgba(255, 77, 90, 0.48)" : "rgba(255, 224, 102, 0.36)";
+          ctx.lineWidth = 3;
+          for (let b = 0; b < 3; b++) {
+            const ba = b * (Math.PI * 2 / 3);
+            ctx.beginPath();
+            ctx.arc(0, 0, fw.r * 0.56, ba, ba + 0.55);
+            ctx.stroke();
+          }
+        }
+
         ctx.strokeStyle = fw.matched ? fw.targetSpec.soft : "#b58042";
         ctx.lineWidth = 6.5;
         for (let s = 0; s < 5; s++) {
@@ -2207,6 +2266,9 @@
 
         ctx.save();
 
+        const cpX = lerp(v.x, v.endX, 0.42) + Math.sin(time * 2.1 + v.phase) * 5;
+        const cpY = v.length * 0.5;
+
         if (isHovered || v.shiftPulse > 0.05) {
           ctx.strokeStyle = "#fff";
           ctx.lineWidth = 11 + v.shiftPulse * 5;
@@ -2214,7 +2276,7 @@
           ctx.lineCap = "round";
           ctx.beginPath();
           ctx.moveTo(v.x, -4);
-          ctx.quadraticCurveTo(lerp(v.x, v.endX, 0.45), v.length * 0.5, v.endX, v.endY);
+          ctx.quadraticCurveTo(cpX, cpY, v.endX, v.endY);
           ctx.stroke();
           ctx.globalAlpha = 1;
         }
@@ -2224,24 +2286,38 @@
         ctx.lineCap = "round";
         ctx.beginPath();
         ctx.moveTo(v.x, -4);
-        ctx.quadraticCurveTo(lerp(v.x, v.endX, 0.45), v.length * 0.5, v.endX, v.endY);
+        ctx.quadraticCurveTo(cpX, cpY, v.endX, v.endY);
         ctx.stroke();
 
         ctx.strokeStyle = stemColor;
         ctx.lineWidth = v.linkedFlywheel >= 0 ? 4.8 : 3.8;
         ctx.stroke();
 
+        // Traveling pigment pulse orb along the vine when shifted
+        if (v.shiftPulse > 0.05) {
+          const tOrb = clamp(1 - v.shiftPulse, 0, 1);
+          const invT = 1 - tOrb;
+          const orbX = invT * invT * v.x + 2 * invT * tOrb * cpX + tOrb * tOrb * v.endX;
+          const orbY = invT * invT * -4 + 2 * invT * tOrb * cpY + tOrb * tOrb * v.endY;
+          ctx.fillStyle = "#fff";
+          ctx.beginPath();
+          ctx.arc(orbX, orbY, 5.5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
         for (let l = 1; l <= v.leaves; l++) {
           const frac = l / (v.leaves + 1);
-          const lx = lerp(v.x, v.endX, frac * frac);
-          const ly = v.length * frac;
+          const invF = 1 - frac;
+          const lx = invF * invF * v.x + 2 * invF * frac * cpX + frac * frac * v.endX;
+          const ly = invF * invF * -4 + 2 * invF * frac * cpY + frac * frac * v.endY;
           const dir = l % 2 === 0 ? 1 : -1;
+          const leafFlutter = Math.sin(time * 3.1 + l + v.phase) * 0.14;
 
           ctx.fillStyle = leafColor;
           ctx.strokeStyle = CONFIG.INK;
           ctx.lineWidth = 1.8;
           ctx.beginPath();
-          ctx.ellipse(lx + dir * 9, ly, 10, 4.8, dir * 0.52, 0, Math.PI * 2);
+          ctx.ellipse(lx + dir * 9, ly, 10, 4.8, dir * 0.52 + leafFlutter, 0, Math.PI * 2);
           ctx.fill();
           ctx.stroke();
         }
@@ -2552,7 +2628,9 @@
         const s = this.sentries[i];
         const sx = s.x;
         const sy = s.y;
-        const hop = Math.abs(Math.sin(s.phase * 2)) * (s.alert > 0.75 ? 6 : 2);
+        const walkDir = Math.cos(s.phase) >= 0 ? 1 : -1;
+        const stride = Math.sin(s.phase * 4.5);
+        const hop = Math.abs(stride) * (s.alert > 0.75 ? 5.5 : 2.5);
 
         // Predictable patrol track boundary indicator
         ctx.save();
@@ -2564,10 +2642,33 @@
         ctx.lineTo(s.baseX + s.span, sy + 2);
         ctx.stroke();
         ctx.setLineDash([]);
+        ctx.fillStyle = "rgba(2, 14, 10, 0.42)";
+        ctx.beginPath();
+        ctx.ellipse(sx, sy + 2, 16, 4.5, 0, 0, Math.PI * 2);
+        ctx.fill();
         ctx.restore();
 
         ctx.save();
         ctx.translate(sx, sy - hop);
+
+        // Articulated Sentry Walking Legs
+        ctx.strokeStyle = CONFIG.INK;
+        ctx.lineWidth = 5;
+        ctx.lineCap = "round";
+        const footL = stride * 7;
+        const footR = -stride * 7;
+        ctx.beginPath();
+        ctx.moveTo(-6, -4);
+        ctx.lineTo(-7 + footL, 4);
+        ctx.moveTo(6, -4);
+        ctx.lineTo(7 + footR, 4);
+        ctx.stroke();
+        ctx.strokeStyle = "#d99f44";
+        ctx.lineWidth = 2.6;
+        ctx.stroke();
+
+        ctx.scale(walkDir, 1);
+        ctx.rotate(walkDir * 0.04 * Math.abs(stride));
 
         if (s.pulseTimer > 0) {
           ctx.strokeStyle = "#ff4d5a";
@@ -3012,14 +3113,15 @@
       ctx.save();
       ctx.rotate(needleAng);
       ctx.beginPath();
-      ctx.moveTo(-r * 0.14, -3.5);
+      ctx.moveTo(-r * 0.22, -4.2);
       ctx.lineTo(r * 0.76, 0);
-      ctx.lineTo(-r * 0.14, 3.5);
+      ctx.lineTo(-r * 0.22, 4.2);
       ctx.closePath();
       ctx.fillStyle = this.overheated ? "#ff5555" : "#fff5d6";
       ctx.shadowColor = smoothColor;
       ctx.shadowBlur = 10;
       ctx.fill();
+      ctx.shadowBlur = 0;
 
       if (this.isHovered || this.isDragging) {
         ctx.beginPath();
@@ -3031,6 +3133,13 @@
         ctx.stroke();
       }
       ctx.restore();
+
+      // Subtle glossy glass specular glint across tachometer face
+      ctx.beginPath();
+      ctx.arc(0, 0, r * 0.9, -Math.PI * 0.82, -Math.PI * 0.25);
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.14)";
+      ctx.lineWidth = 3;
+      ctx.stroke();
 
       ctx.beginPath();
       ctx.arc(0, 0, r * 0.13, 0, Math.PI * 2);
@@ -3420,14 +3529,26 @@
 
       const breath = Math.sin(time * (2.5 + rpmRatio * 5)) * 2 * s;
       const vibrate = rpmRatio > 0.72 ? Math.sin(time * 48) * 1.6 * s : 0;
-      const stepBob = this.onGround ? Math.abs(Math.sin(this.walkPhase)) * 3 * s : 0;
+      const isMoving = Math.abs(this.vx) > 20;
+      const stepBob = (this.onGround && isMoving) ? Math.abs(Math.sin(this.walkPhase)) * 3.5 * s : 0;
+      const runTilt = clamp(this.vx / CONFIG.MOVE_SPEED, -1, 1) * 0.07;
+
+      // Ground contact shadow
+      ctx.save();
+      ctx.fillStyle = "rgba(2, 12, 9, 0.34)";
+      const shadowScale = this.onGround ? 1 : 0.65;
+      ctx.beginPath();
+      ctx.ellipse(x, this.feetY + 2, 36 * s * shadowScale, 8 * s * shadowScale, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
 
       ctx.save();
       if (isStealthed) {
-        ctx.globalAlpha = 0.56;
+        ctx.globalAlpha = 0.56 + 0.12 * Math.sin(time * 6);
       }
       ctx.translate(x + vibrate, y + breath * 0.4 - stepBob);
       ctx.scale(s * this.facing * this.squashX, s * this.squashY);
+      ctx.rotate(runTilt);
       ctx.strokeStyle = CONFIG.INK;
       ctx.lineWidth = 3;
 
@@ -3451,11 +3572,13 @@
       ctx.stroke();
       ctx.restore();
 
-      const legStride = this.onGround ? Math.sin(this.walkPhase) * 6 : 4;
+      const legStride = (this.onGround && isMoving) ? Math.sin(this.walkPhase) * 8 : (this.onGround ? 0 : 5);
       ctx.lineCap = "round";
       [
         { x1: -26, x2: -22 + legStride },
-        { x1: 18, x2: 24 - legStride }
+        { x1: -14, x2: -11 - legStride * 0.75 },
+        { x1: 12, x2: 15 + legStride * 0.75 },
+        { x1: 20, x2: 24 - legStride }
       ].forEach((leg) => {
         ctx.beginPath();
         ctx.moveTo(leg.x1, 14);
@@ -4022,6 +4145,8 @@
       this.snapNoiseSpike = 0;
       this.victoryTimer = 0;
       this.victoryFireworkTimer = 0;
+      this.transitionAlpha = 0;
+      this.defeatPulse = 0;
 
       this.score = 0;
       this.highScore = this.loadHighScore();
@@ -4876,6 +5001,8 @@
         this.environment.walkwayRight
       );
       this.chameleon.resetPosition(this.viewWidth, this.environment.walkwayY);
+      this.transitionAlpha = 0.85;
+      this.defeatPulse = 0;
       this.buildHudTachometerGauges();
       this.showLevelBanner(lvl);
       this.updateHUD();
@@ -5030,6 +5157,8 @@
       this.level2StableHold = 0;
       this.victoryTimer = 0;
       this.victoryFireworkTimer = 0;
+      this.transitionAlpha = 0;
+      this.defeatPulse = 0;
       this.lastNoiseLevel = 0;
       this.dragStartZoneId = null;
 
@@ -5336,6 +5465,7 @@
         this.elGameoverReason.textContent = reasonText || "A critical threshold was exceeded before the stage stabilized.";
       }
       if (this.elGoLevel) this.elGoLevel.textContent = "LVL " + lvl.id + "/5";
+      this.defeatPulse = 1.0;
       document.getElementById("go-score").textContent = String(this.score);
       document.getElementById("go-best").textContent = String(this.highScore);
       document.getElementById("go-combo").textContent = "x" + this.maxCombo;
@@ -5346,6 +5476,8 @@
     startVictorySequence(bonus) {
       this.victoryTimer = 0;
       this.victoryFireworkTimer = 0;
+      this.transitionAlpha = 0;
+      this.defeatPulse = 0;
       this.lastVictoryBonus = bonus;
       this.lastCompletedLevelIndex = this.currentLevelIndex;
       this.lastVictoryIsFinal = true;
@@ -5623,8 +5755,14 @@
     }
 
     update(dt) {
+      if (this.transitionAlpha > 0) {
+        this.transitionAlpha = Math.max(0, this.transitionAlpha - dt * 2.2);
+      }
       if (this.state === GAME_STATES.PAUSED || this.state === GAME_STATES.GAMEOVER || this.state === GAME_STATES.STAGE_VICTORY) {
         // Completely freeze timer, sentry movement, predator detection, and flywheel physics while paused or ended
+        if (this.state === GAME_STATES.GAMEOVER && this.defeatPulse > 0) {
+          this.defeatPulse = Math.max(0, this.defeatPulse - dt * 1.4);
+        }
         this.audio.updateAmbient(dt, false);
         this.audio.updateRpmHum(0, false, false, 0);
         return;
@@ -6100,6 +6238,16 @@
 
       if (isVictory) {
         this.renderVictoryOverlay(ctx);
+      }
+
+      if (this.state === GAME_STATES.GAMEOVER && this.defeatPulse > 0.01) {
+        ctx.fillStyle = "rgba(180, 20, 35, " + (this.defeatPulse * 0.28).toFixed(2) + ")";
+        ctx.fillRect(0, 0, this.viewWidth, this.viewHeight);
+      }
+
+      if (this.transitionAlpha > 0.01) {
+        ctx.fillStyle = "rgba(4, 24, 18, " + this.transitionAlpha.toFixed(2) + ")";
+        ctx.fillRect(0, 0, this.viewWidth, this.viewHeight);
       }
 
       ctx.restore();

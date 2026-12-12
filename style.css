@@ -572,7 +572,18 @@ body {
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.48), 0 0 26px rgba(34, 240, 125, 0.25);
   pointer-events: none;
   z-index: 15;
-  animation: fadeIn 0.25s ease-out;
+  animation: bannerSlideIn 0.42s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes bannerSlideIn {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -18px) scale(0.92);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0) scale(1);
+  }
 }
 
 .level-banner-sub {
@@ -889,6 +900,14 @@ body {
   background: rgba(255, 255, 255, 0.18);
   border-color: #fff;
   box-shadow: 0 0 16px rgba(114, 255, 200, 0.45);
+  transform: translateY(-2px);
+  animation: pigmentPop 0.28s ease-out;
+}
+
+@keyframes pigmentPop {
+  0% { transform: scale(0.92); }
+  60% { transform: scale(1.07) translateY(-2px); }
+  100% { transform: scale(1) translateY(-2px); }
 }
 
 .color-switch-btn.locked,
@@ -1382,6 +1401,13 @@ kbd {
 .victory-panel {
   border-color: rgba(34, 240, 125, 0.58);
   box-shadow: var(--shadow-strong), 0 0 65px rgba(34, 240, 125, 0.24);
+  animation: victoryPop 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes victoryPop {
+  0% { opacity: 0; transform: scale(0.86) translateY(14px); }
+  70% { opacity: 1; transform: scale(1.02) translateY(-2px); }
+  100% { opacity: 1; transform: scale(1) translateY(0); }
 }
 
 .victory-badge {
@@ -1427,6 +1453,15 @@ kbd {
 .gameover-panel {
   border-color: rgba(255, 77, 90, 0.52);
   box-shadow: var(--shadow-strong), 0 0 60px rgba(255, 77, 90, 0.2);
+  animation: defeatShakeIn 0.48s ease-out;
+}
+
+@keyframes defeatShakeIn {
+  0% { opacity: 0; transform: scale(0.94); }
+  25% { opacity: 1; transform: translateX(-7px); }
+  50% { transform: translateX(6px); }
+  75% { transform: translateX(-3px); }
+  100% { opacity: 1; transform: translateX(0) scale(1); }
 }
 
 .gameover-badge {
