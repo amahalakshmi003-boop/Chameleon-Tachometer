@@ -57,7 +57,7 @@
               <div id="hud-lives" class="lives-icons"></div>
             </div>
 
-            <button id="btn-mute" class="icon-btn" type="button" title="Toggle Sound (M)" aria-label="Toggle Sound">
+            <button id="btn-mute" class="icon-btn mute-btn" type="button" title="Mute / Unmute Sound (M)" aria-label="Toggle Sound" aria-pressed="false">
               <span id="mute-icon">🔊</span>
             </button>
             <button id="btn-pause" class="pause-hud-btn" type="button" title="Pause Game (P / Esc)" aria-label="Pause Game">
@@ -388,6 +388,7 @@
           <p class="modal-subtitle">Camo is resting on the branch.</p>
           <div class="menu-actions">
             <button id="btn-resume" class="jungle-btn btn-primary" type="button">Resume</button>
+            <button id="btn-pause-mute" class="jungle-btn btn-secondary" type="button">Sound: <strong id="pause-sound-state">ON</strong></button>
             <button id="btn-restart-pause" class="jungle-btn btn-secondary" type="button">Restart</button>
             <button id="btn-quit-menu" class="jungle-btn btn-danger" type="button">Main Menu</button>
           </div>

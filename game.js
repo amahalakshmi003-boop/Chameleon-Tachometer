@@ -366,6 +366,7 @@
     FLYWHEEL_SURGE: 2.4,
     HIGHSCORE_KEY: "g0953_chameleon_tachometer_best",
     PROGRESS_KEY: "g0953_chameleon_progress_v1",
+    MUTE_KEY: "g0953_chameleon_muted",
     INK: "#041812"
   };
 
@@ -455,9 +456,18 @@
     constructor() {
       this.ctx = null;
       this.muted = false;
+      this.masterGain = null;
       this.rpmOsc = null;
       this.rpmGain = null;
       this.rpmFilter = null;
+      this.flywheelOsc = null;
+      this.flywheelFilter = null;
+      this.flywheelGain = null;
+      this.ambientSource = null;
+      this.ambientFilter = null;
+      this.ambientGain = null;
+      this.noiseBuffer = null;
+      this.birdTimer = 2.4;
       this.initialized = false;
     }
 
@@ -473,22 +483,66 @@
 
       try {
         this.ctx = new AudioCtx();
+        this.masterGain = this.ctx.createGain();
+        this.masterGain.gain.value = this.muted ? 0 : 1;
+        this.masterGain.connect(this.ctx.destination);
+
+        // Shared 2s soft pink-ish noise buffer (reused for jungle wind & vine rustles)
+        const bufLen = Math.floor(this.ctx.sampleRate * 2);
+        this.noiseBuffer = this.ctx.createBuffer(1, bufLen, this.ctx.sampleRate);
+        const data = this.noiseBuffer.getChannelData(0);
+        let b0 = 0;
+        let b1 = 0;
+        for (let i = 0; i < bufLen; i++) {
+          const white = Math.random() * 2 - 1;
+          b0 = 0.92 * b0 + white * 0.08;
+          b1 = 0.72 * b1 + white * 0.12;
+          data[i] = (b0 + b1) * 0.35;
+        }
+
+        // Jungle Canopy Ambient Wind Bed
+        this.ambientSource = this.ctx.createBufferSource();
+        this.ambientSource.buffer = this.noiseBuffer;
+        this.ambientSource.loop = true;
+        this.ambientFilter = this.ctx.createBiquadFilter();
+        this.ambientFilter.type = "bandpass";
+        this.ambientFilter.frequency.value = 460;
+        this.ambientFilter.Q.value = 0.75;
+        this.ambientGain = this.ctx.createGain();
+        this.ambientGain.gain.value = 0;
+        this.ambientSource.connect(this.ambientFilter);
+        this.ambientFilter.connect(this.ambientGain);
+        this.ambientGain.connect(this.masterGain);
+        this.ambientSource.start();
+
+        // Tachometer Dial Hum
         this.rpmOsc = this.ctx.createOscillator();
         this.rpmFilter = this.ctx.createBiquadFilter();
         this.rpmGain = this.ctx.createGain();
-
         this.rpmOsc.type = "triangle";
         this.rpmOsc.frequency.value = 65;
-
         this.rpmFilter.type = "lowpass";
         this.rpmFilter.frequency.value = 260;
-
         this.rpmGain.gain.value = 0;
-
         this.rpmOsc.connect(this.rpmFilter);
         this.rpmFilter.connect(this.rpmGain);
-        this.rpmGain.connect(this.ctx.destination);
+        this.rpmGain.connect(this.masterGain);
         this.rpmOsc.start();
+
+        // Continuous Mechanical Flywheel Rotation Whir
+        this.flywheelOsc = this.ctx.createOscillator();
+        this.flywheelFilter = this.ctx.createBiquadFilter();
+        this.flywheelGain = this.ctx.createGain();
+        this.flywheelOsc.type = "sawtooth";
+        this.flywheelOsc.frequency.value = 54;
+        this.flywheelFilter.type = "lowpass";
+        this.flywheelFilter.frequency.value = 210;
+        this.flywheelGain.gain.value = 0;
+        this.flywheelOsc.connect(this.flywheelFilter);
+        this.flywheelFilter.connect(this.flywheelGain);
+        this.flywheelGain.connect(this.masterGain);
+        this.flywheelOsc.start();
+
         this.initialized = true;
       } catch (_err) {
         this.ctx = null;
@@ -497,26 +551,72 @@
 
     setMuted(muted) {
       this.muted = muted;
-      if (this.muted && this.rpmGain && this.ctx) {
-        this.rpmGain.gain.setTargetAtTime(0, this.ctx.currentTime, 0.04);
+      if (!this.ctx) return;
+      const now = this.ctx.currentTime;
+      if (this.masterGain) {
+        this.masterGain.gain.setTargetAtTime(this.muted ? 0 : 1, now, 0.03);
+      }
+      if (this.muted) {
+        if (this.rpmGain) this.rpmGain.gain.setTargetAtTime(0, now, 0.03);
+        if (this.flywheelGain) this.flywheelGain.gain.setTargetAtTime(0, now, 0.03);
+        if (this.ambientGain) this.ambientGain.gain.setTargetAtTime(0, now, 0.04);
       }
     }
 
-    updateRpmHum(rpm, isPlaying, isRevving) {
+    updateAmbient(dt, isPlaying) {
+      if (!this.initialized || !this.ctx || !this.ambientGain) return;
+      const now = this.ctx.currentTime;
+      if (this.muted) {
+        this.ambientGain.gain.setTargetAtTime(0, now, 0.05);
+        return;
+      }
+      const targetGain = isPlaying ? 0.022 : 0.008;
+      this.ambientGain.gain.setTargetAtTime(targetGain, now, 0.18);
+
+      if (isPlaying) {
+        this.birdTimer -= dt;
+        if (this.birdTimer <= 0) {
+          this.birdTimer = 3.2 + Math.random() * 2.8;
+          this.playCanopyBird();
+        }
+      }
+    }
+
+    playCanopyBird() {
+      if (this.muted || !this.ctx || !this.masterGain) return;
+      const root = 1150 + Math.random() * 480;
+      this.playTone(root, 0.075, "sine", 0.028, root * 1.32);
+      setTimeout(() => {
+        this.playTone(root * 1.18, 0.09, "sine", 0.024, root * 0.92);
+      }, 95);
+    }
+
+    updateRpmHum(rpm, isPlaying, isRevving, flywheelAvgRpm) {
       if (!this.initialized || !this.ctx || !this.rpmGain) return;
       const now = this.ctx.currentTime;
       if (this.muted || !isPlaying) {
         this.rpmGain.gain.setTargetAtTime(0, now, 0.05);
+        if (this.flywheelGain) {
+          this.flywheelGain.gain.setTargetAtTime(0, now, 0.05);
+        }
         return;
       }
       const ratio = clamp(rpm / CONFIG.MAX_RPM, 0, 1);
       const targetFreq = 58 + ratio * 155;
       const targetFilter = 200 + ratio * 650;
-      const targetVol = isRevving ? 0.04 : 0.013;
+      const targetVol = isRevving ? 0.036 : 0.012;
 
       this.rpmOsc.frequency.setTargetAtTime(targetFreq, now, 0.04);
       this.rpmFilter.frequency.setTargetAtTime(targetFilter, now, 0.05);
       this.rpmGain.gain.setTargetAtTime(targetVol, now, 0.05);
+
+      if (this.flywheelOsc && this.flywheelFilter && this.flywheelGain) {
+        const fwVal = typeof flywheelAvgRpm === "number" ? flywheelAvgRpm : rpm;
+        const fwRatio = clamp(fwVal / CONFIG.MAX_RPM, 0, 1);
+        this.flywheelOsc.frequency.setTargetAtTime(44 + fwRatio * 118, now, 0.06);
+        this.flywheelFilter.frequency.setTargetAtTime(160 + fwRatio * 680, now, 0.06);
+        this.flywheelGain.gain.setTargetAtTime(0.008 + fwRatio * 0.022, now, 0.06);
+      }
     }
 
     playTone(freq, duration, type, volume, slideToFreq) {
@@ -535,9 +635,32 @@
       gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
 
       osc.connect(gain);
-      gain.connect(this.ctx.destination);
+      gain.connect(this.masterGain || this.ctx.destination);
       osc.start(now);
       osc.stop(now + duration + 0.02);
+    }
+
+    playVineRustle(strength) {
+      if (this.muted || !this.ctx || !this.noiseBuffer) return;
+      const now = this.ctx.currentTime;
+      const src = this.ctx.createBufferSource();
+      const filter = this.ctx.createBiquadFilter();
+      const gain = this.ctx.createGain();
+
+      src.buffer = this.noiseBuffer;
+      filter.type = "bandpass";
+      filter.frequency.setValueAtTime(980, now);
+      filter.frequency.exponentialRampToValueAtTime(1650, now + 0.08);
+      filter.Q.value = 1.8;
+
+      const vol = clamp((strength || 0.5) * 0.09, 0.015, 0.09);
+      gain.gain.setValueAtTime(vol, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.11);
+
+      src.connect(filter);
+      filter.connect(gain);
+      gain.connect(this.masterGain || this.ctx.destination);
+      src.start(now, Math.random() * 1.2, 0.12);
     }
 
     playClick() {
@@ -548,15 +671,31 @@
     playShiftColor(zoneIndex) {
       const notes = [392, 440, 523.25, 659.25, 783.99];
       const base = notes[zoneIndex % notes.length];
-      this.playTone(base, 0.1, "sine", 0.1, base * 1.15);
+      this.playTone(base, 0.1, "sine", 0.095, base * 1.15);
+      this.playTone(base * 1.5, 0.08, "triangle", 0.045, base * 1.75);
     }
 
     playVineShift(matched) {
+      this.playVineRustle(0.85);
       if (matched) {
         this.playTone(523.25, 0.12, "triangle", 0.11, 783.99);
         setTimeout(() => this.playTone(783.99, 0.16, "sine", 0.1, 1046.5), 60);
       } else {
         this.playTone(340, 0.1, "sine", 0.08, 260);
+      }
+    }
+
+    playSentryStep(alertLevel) {
+      const freq = 96 + (alertLevel || 0) * 38;
+      this.playTone(freq, 0.055, "triangle", 0.032 + (alertLevel || 0) * 0.02, 44);
+    }
+
+    playPredatorAlert(isLock) {
+      if (isLock) {
+        this.playTone(420, 0.16, "sawtooth", 0.07, 940);
+        setTimeout(() => this.playTone(880, 0.18, "triangle", 0.075, 520), 75);
+      } else {
+        this.playTone(480, 0.15, "sine", 0.055, 360);
       }
     }
 
@@ -602,8 +741,13 @@
       this.playTone(680, 0.18, "sawtooth", 0.09, 280);
     }
 
-    playRedlineWarning() {
-      this.playTone(880, 0.08, "square", 0.06, 980);
+    playRedlineWarning(isCritical) {
+      if (isCritical === false) {
+        this.playTone(690, 0.075, "triangle", 0.045, 740);
+      } else {
+        this.playTone(880, 0.075, "square", 0.062, 1060);
+        setTimeout(() => this.playTone(1040, 0.08, "square", 0.055, 880), 85);
+      }
     }
 
     playCriticalFailure() {
@@ -650,39 +794,10 @@
 
       this.trees = [];
       this.vines = [];
-      // Build interconnected cross-vine pathway bridges in Level 3 & Level 5
-      if ((lvl.interconnectedVines || lvl.interconnectedFive) && this.vines.length >= 5) {
-        for (let i = 0; i < this.vines.length - 1; i++) {
-          this.vineBridges.push({ a: i, b: i + 1 });
-        }
-      }
-
-      // Build Temporary Camouflage Zones (Level 4+)
-      this.camoZones = [];
-      if (lvl.camouflageZones) {
-        const slots = [0.20, 0.50, 0.80];
-        this.camoZones.push({
-          slotIndex: 0,
-          slots: slots,
-          x: Math.round(w * slots[0]),
-          y: this.walkwayY,
-          halfW: Math.max(54, Math.round(w * 0.068)),
-          timer: 5.5,
-          duration: 5.5
-        });
-        this.camoZones.push({
-          slotIndex: 2,
-          slots: slots,
-          x: Math.round(w * slots[2]),
-          y: this.walkwayY,
-          halfW: Math.max(54, Math.round(w * 0.068)),
-          timer: 3.2,
-          duration: 5.5
-        });
-      }
-
       this.flowers = [];
       this.fireflies = [];
+      this.leafParticles = [];
+      this.vineRustleCooldown = 0;
       this.flywheels = [];
       this.platforms = [];
       this.obstacles = [];
@@ -937,6 +1052,24 @@
         }
       }
 
+      if (this.leafParticles.length === 0) {
+        const leafPalette = ["#22f07d", "#6ef9a6", "#ffd93d", "#29b6ff", "#ff6b7a"];
+        for (let i = 0; i < 24; i++) {
+          this.leafParticles.push({
+            x: Math.random() * w,
+            y: Math.random() * h * 0.85,
+            vx: -14 + Math.random() * 28,
+            vy: 16 + Math.random() * 26,
+            rot: Math.random() * Math.PI * 2,
+            vrot: (Math.random() - 0.5) * 2.2,
+            size: 5 + Math.random() * 4.5,
+            swayPhase: Math.random() * Math.PI * 2,
+            color: leafPalette[i % leafPalette.length],
+            alpha: 0.48 + Math.random() * 0.35
+          });
+        }
+      }
+
       this.platforms = lvl.platforms.map((pl) => ({
         x: Math.round(pl.nx * w),
         y: Math.round(pl.ny * h),
@@ -966,6 +1099,7 @@
         section: typeof pr.initialSection === "number" ? pr.initialSection : (idx % 3),
         cycleTimer: pr.cycleOffset || 0,
         watchState: "dormant", // dormant -> warning -> observing
+        lastWatchState: "dormant",
         phase: idx * 1.7,
         blink: 2.2 + idx * 0.9,
         visibility: pr.calm ? 0.25 : 0.45
@@ -979,6 +1113,7 @@
         sensitivity: st.sensitivity,
         wakeOnFullAlert: Boolean(st.wakeOnFullAlert),
         phase: idx * 1.4,
+        lastStepHalf: Math.floor((idx * 1.4 * 2) / Math.PI),
         alert: 0,
         pulseTimer: 0,
         ringRadius: 0
@@ -1161,10 +1296,37 @@
       };
     }
 
+    spawnLeafBurst(cx, cy, colorHex, count) {
+      const cap = 34;
+      const n = Math.min(count || 5, 8);
+      for (let i = 0; i < n; i++) {
+        const ang = -Math.PI * 0.1 - Math.random() * Math.PI * 0.8;
+        const spd = 45 + Math.random() * 90;
+        const leaf = {
+          x: cx + (Math.random() - 0.5) * 20,
+          y: cy + (Math.random() - 0.5) * 16,
+          vx: Math.cos(ang) * spd,
+          vy: Math.sin(ang) * spd * 0.6 + 24,
+          rot: Math.random() * Math.PI * 2,
+          vrot: (Math.random() - 0.5) * 5,
+          size: 5 + Math.random() * 4,
+          swayPhase: Math.random() * Math.PI * 2,
+          color: colorHex || "#6ef9a6",
+          alpha: 0.88
+        };
+        if (this.leafParticles.length < cap) {
+          this.leafParticles.push(leaf);
+        } else {
+          this.leafParticles[Math.floor(Math.random() * cap)] = leaf;
+        }
+      }
+    }
+
     update(dt, time, tachRpm, tachPigmentId, noiseLevel, targetX, targetY) {
       this.sentryCooldown = Math.max(0, this.sentryCooldown - dt);
       this.flywheelSurgeTimer = Math.max(0, this.flywheelSurgeTimer - dt);
       this.flywheelCooldown = Math.max(0, this.flywheelCooldown - dt);
+      this.vineRustleCooldown = Math.max(0, this.vineRustleCooldown - dt);
 
       const rpmRatio = clamp(tachRpm / CONFIG.MAX_RPM, 0, 1);
 
@@ -1179,8 +1341,26 @@
         if (f.y > this.height * 0.9) f.y = 20;
       }
 
+      for (let i = 0; i < this.leafParticles.length; i++) {
+        const lf = this.leafParticles[i];
+        lf.swayPhase += dt * 2.4;
+        lf.x += (lf.vx + Math.sin(lf.swayPhase) * 18) * dt;
+        lf.y += lf.vy * dt;
+        lf.rot += lf.vrot * dt;
+        lf.vx *= Math.max(0.92, 1 - dt * 0.6);
+        lf.vy = clamp(lerp(lf.vy, 24, dt * 0.9), -80, 62);
+        if (lf.y > this.height + 14 || lf.x < -20 || lf.x > this.width + 20) {
+          lf.x = Math.random() * this.width;
+          lf.y = -10 - Math.random() * 20;
+          lf.vx = -12 + Math.random() * 24;
+          lf.vy = 18 + Math.random() * 22;
+          lf.alpha = 0.5 + Math.random() * 0.35;
+        }
+      }
+
       // Smoothly animate vine pigment colors & sway positions
       const colorBlend = clamp(dt * 8, 0, 1);
+      let vineMovedSound = false;
       for (let i = 0; i < this.vines.length; i++) {
         const v = this.vines[i];
         const pSpec = getPigmentById(v.pigmentId);
@@ -1192,6 +1372,10 @@
         const sway = Math.sin(time * v.speed + v.phase) * 16;
         v.endX = v.x + sway;
         v.endY = v.length;
+        if (Math.abs(targetX - v.endX) < 55 && targetY < v.endY + 75 && this.vineRustleCooldown <= 0) {
+          vineMovedSound = true;
+          this.vineRustleCooldown = 0.95;
+        }
       }
 
       // Evaluate Flywheel RPM physics, coupled torque transfer, safe range stabilization, redline & critical limits
@@ -1286,6 +1470,8 @@
 
       let exposedThisFrame = false;
       let watcherWarningActive = false;
+      let predatorWarningTriggered = false;
+      let predatorLockTriggered = false;
       for (let i = 0; i < this.predators.length; i++) {
         const pr = this.predators[i];
         if (pr.calm) {
@@ -1318,6 +1504,11 @@
             if (targetX >= secBounds.x0 && targetX <= secBounds.x1) {
               exposedThisFrame = true;
             }
+          }
+          if (pr.watchState !== pr.lastWatchState) {
+            if (pr.watchState === "warning") predatorWarningTriggered = true;
+            if (pr.watchState === "observing") predatorLockTriggered = true;
+            pr.lastWatchState = pr.watchState;
           }
           pr.blink = 1;
         } else {
@@ -1359,12 +1550,20 @@
 
       let triggeredAlert = false;
       let sentryWoken = false;
+      let sentryFootstep = false;
+      let peakSentryAlert = 0;
       const camoMuffle = this.inCamoZone ? 0.42 : 1.0;
       const effectiveNoise = (this.flywheelSurgeTimer > 0 ? noiseLevel * 0.15 : noiseLevel) * camoMuffle;
       for (let i = 0; i < this.sentries.length; i++) {
         const s = this.sentries[i];
         s.phase += dt * 1.15;
         s.x = s.baseX + Math.sin(s.phase) * s.span;
+
+        const stepHalf = Math.floor((s.phase * 2) / Math.PI);
+        if (stepHalf !== s.lastStepHalf) {
+          s.lastStepHalf = stepHalf;
+          sentryFootstep = true;
+        }
 
         const distToPlayer = Math.hypot(s.x - targetX, s.y - targetY);
         const proximityMult = distToPlayer < 250 ? 1.35 : 0.85;
@@ -1374,6 +1573,7 @@
         } else {
           s.alert = clamp(s.alert - 0.38 * dt, 0, 1);
         }
+        if (s.alert > peakSentryAlert) peakSentryAlert = s.alert;
 
         if (s.alert >= 0.99 && s.wakeOnFullAlert) {
           sentryWoken = true;
@@ -1400,6 +1600,11 @@
       return {
         sentryAlerted: triggeredAlert,
         sentryWoken: sentryWoken,
+        sentryFootstep: sentryFootstep,
+        peakSentryAlert: peakSentryAlert,
+        vineMovedSound: vineMovedSound,
+        predatorWarningTriggered: predatorWarningTriggered,
+        predatorLockTriggered: predatorLockTriggered,
         overloadTriggered: overloadTriggered,
         criticalFailure: criticalFailure,
         predatorDetected: predatorDetected,
@@ -1527,6 +1732,9 @@
       this.renderObstacles(ctx);
       this.renderSentries(ctx, time);
       this.renderFloorAndFireflies(ctx, time, activeZoneHex);
+      if (isPlaying) {
+        this.renderDetectionWarningOverlay(ctx, time);
+      }
     }
 
     renderPredatorEyes(ctx) {
@@ -1743,6 +1951,28 @@
             ctx.setLineDash([]);
             ctx.lineDashOffset = 0;
           }
+        }
+
+        // Glowing Flywheel Halo (lightweight additive-style layered rings — no heavy blur per frame)
+        const isRedline = fw.rpm >= fw.redlineRpm;
+        const isWarn = !isRedline && fw.rpm >= fw.warnRpm;
+        if (fw.matched || isRedline || isWarn || fw.overdriveTimer > 0) {
+          const haloColor = isRedline ? "#ff4d5a" : (isWarn ? "#ffd93d" : (fw.overdriveTimer > 0 ? "#ffe066" : fw.targetSpec.hex));
+          const pulse = 0.5 + 0.5 * Math.sin(time * (isRedline ? 14 : 5) + i);
+          ctx.save();
+          ctx.strokeStyle = haloColor;
+          ctx.globalAlpha = (isRedline ? 0.35 : 0.22) + pulse * 0.2;
+          ctx.lineWidth = isRedline ? 10 : 7;
+          ctx.beginPath();
+          ctx.arc(fw.x + jitterX, fw.y, fw.r + 17 + pulse * 4, 0, Math.PI * 2);
+          ctx.stroke();
+
+          ctx.globalAlpha = 0.14 + pulse * 0.14;
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.arc(fw.x + jitterX, fw.y, fw.r + 25 + pulse * 5, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
         }
 
         // Target Operating Range Arc around Flywheel
@@ -2451,6 +2681,22 @@
         ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
         ctx.fill();
       }
+
+      // Drifting Jungle Leaf Particles (fixed-cap lightweight canvas leaves)
+      for (let i = 0; i < this.leafParticles.length; i++) {
+        const lf = this.leafParticles[i];
+        ctx.save();
+        ctx.translate(lf.x, lf.y);
+        ctx.rotate(lf.rot);
+        ctx.globalAlpha = lf.alpha;
+        ctx.fillStyle = lf.color;
+        ctx.beginPath();
+        ctx.moveTo(-lf.size, 0);
+        ctx.quadraticCurveTo(0, -lf.size * 0.65, lf.size, 0);
+        ctx.quadraticCurveTo(0, lf.size * 0.65, -lf.size, 0);
+        ctx.fill();
+        ctx.restore();
+      }
       ctx.globalAlpha = 1;
 
       if (activeZoneHex) {
@@ -2459,6 +2705,40 @@
         aura.addColorStop(1, "rgba(0,0,0,0)");
         ctx.fillStyle = aura;
         ctx.fillRect(0, 0, w, h);
+      }
+    }
+
+    renderDetectionWarningOverlay(ctx, time) {
+      const w = this.width;
+      const h = this.height;
+      const ws = this.getWatcherStatusSummary();
+      const fwWarn = this.getFlywheelWarningState();
+      let peakSentry = 0;
+      for (let i = 0; i < this.sentries.length; i++) {
+        if (this.sentries[i].alert > peakSentry) peakSentry = this.sentries[i].alert;
+      }
+
+      const exposureDanger = (!this.inCamoZone && (this.watcherExposure > 0.06 || ws.observing))
+        ? clamp(Math.max(this.watcherExposure, ws.observing ? 0.35 : 0), 0, 1)
+        : 0;
+      const redlineDanger = fwWarn.state === "critical" ? 0.65 : 0;
+      const sentryDanger = peakSentry >= 0.65 ? (peakSentry - 0.65) * 1.4 : 0;
+      const maxDanger = clamp(Math.max(exposureDanger, redlineDanger, sentryDanger), 0, 1);
+
+      if (maxDanger > 0.05) {
+        const pulse = 0.55 + 0.45 * Math.sin(time * 12);
+        ctx.save();
+        ctx.strokeStyle = "rgba(255, 77, 90, " + (0.28 + maxDanger * 0.42 * pulse).toFixed(2) + ")";
+        ctx.lineWidth = 10 + maxDanger * 12;
+        ctx.strokeRect(4, 4, w - 8, h - 8);
+        ctx.restore();
+      } else if (ws.warning || fwWarn.state === "caution") {
+        const pulse = 0.5 + 0.5 * Math.sin(time * 7);
+        ctx.save();
+        ctx.strokeStyle = "rgba(255, 217, 61, " + (0.14 + pulse * 0.16).toFixed(2) + ")";
+        ctx.lineWidth = 6;
+        ctx.strokeRect(3, 3, w - 6, h - 6);
+        ctx.restore();
       }
     }
   }
@@ -2794,6 +3074,8 @@
       this.mouthY = 435;
       this.puff = 0;
       this.blinkTimer = 2.5;
+      this.shiftWaveTimer = 0;
+      this.shiftWaveColor = PIGMENTS[0].hex;
 
       this.tongue = {
         active: false,
@@ -3015,6 +3297,12 @@
       this.updateMouth();
     }
 
+    triggerShiftWave(colorHex) {
+      this.shiftWaveTimer = 0.55;
+      this.shiftWaveColor = colorHex || this.targetHex;
+      this.puff = 0.9;
+    }
+
     updateVisuals(dt, zoneHex, isFever, time) {
       const desired = isFever
         ? PIGMENTS[Math.floor(time * 8) % PIGMENTS.length].hex
@@ -3024,6 +3312,7 @@
       this.targetHex = desired;
 
       this.puff = Math.max(0, this.puff - dt * 3.5);
+      this.shiftWaveTimer = Math.max(0, this.shiftWaveTimer - dt * 1.8);
       this.blinkTimer -= dt;
       if (this.blinkTimer < -0.14) {
         this.blinkTimer = 2.4 + Math.random() * 2.5;
@@ -3053,6 +3342,19 @@
       const x = this.x;
       const y = this.y;
       const s = this.scale;
+
+      // Chromatic color-shifting ripple around Camo
+      if (this.shiftWaveTimer > 0.02) {
+        const prog = 1 - this.shiftWaveTimer;
+        ctx.save();
+        ctx.globalAlpha = clamp(this.shiftWaveTimer * 0.85, 0, 1);
+        ctx.strokeStyle = this.shiftWaveColor;
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.ellipse(x, y, (34 + prog * 48) * s, (24 + prog * 34) * s, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
 
       if (this.tongue.active) {
         ctx.save();
@@ -3274,7 +3576,11 @@
     }
 
     spawnBurst(x, y, colorHex, count) {
+      const maxParticles = 160;
       for (let i = 0; i < count; i++) {
+        if (this.particles.length >= maxParticles) {
+          this.particles.shift();
+        }
         const ang = Math.random() * Math.PI * 2;
         const spd = 60 + Math.random() * 210;
         this.particles.push({
@@ -3291,6 +3597,9 @@
     }
 
     spawnRing(x, y, colorHex, maxRadius) {
+      if (this.rings.length >= 32) {
+        this.rings.shift();
+      }
       this.rings.push({
         x: x,
         y: y,
@@ -3604,8 +3913,10 @@
       this.elFlywheelGauges = document.getElementById("hud-flywheel-gauges");
       this.hudGaugeItems = [];
       this.elMenuBest = document.getElementById("menu-highscore");
+      this.elMuteBtn = document.getElementById("btn-mute");
       this.elMuteIcon = document.getElementById("mute-icon");
       this.elMenuSoundState = document.getElementById("menu-sound-state");
+      this.elPauseSoundState = document.getElementById("pause-sound-state");
       this.elLevelPreview = document.getElementById("menu-level-preview");
       this.elLevelCardsGrid = document.getElementById("level-cards-grid");
       this.elLevelSelectSummary = document.getElementById("level-select-summary");
@@ -3699,6 +4010,7 @@
       }
 
       this.elMenuBest.textContent = String(this.highScore);
+      this.applyStoredMuteState();
       this.selectStartLevel(1);
       this.setState(GAME_STATES.MENU);
       this.lastTime = performance.now();
@@ -3992,6 +4304,7 @@
 
       bindBtn("btn-mute", () => this.toggleMute());
       bindBtn("btn-menu-mute", () => this.toggleMute());
+      bindBtn("btn-pause-mute", () => this.toggleMute());
 
       document.querySelectorAll("#level-pills .level-pill").forEach((pill) => {
         pill.addEventListener("click", (e) => {
@@ -4259,6 +4572,7 @@
       const spec = PIGMENTS[idx];
       this.audio.playShiftColor(idx);
       this.emitAdjustmentSound(0.32, this.tachometer.cx, this.tachometer.cy);
+      this.chameleon.triggerShiftWave(spec.hex);
       this.bugs.spawnRing(this.chameleon.x, this.chameleon.y, spec.hex, 66);
       this.bugs.spawnRing(this.tachometer.cx, this.tachometer.cy, spec.hex, this.tachometer.radius + 22);
       this.updateColorSwitchUI();
@@ -4287,6 +4601,7 @@
 
       this.bugs.spawnBurst(vine.endX, vine.endY, activeZone.hex, 12);
       this.bugs.spawnRing(vine.endX, vine.endY, activeZone.hex, 48);
+      this.environment.spawnLeafBurst(vine.endX, vine.endY, activeZone.soft || activeZone.hex, 6);
 
       if (res.linked) {
         if (res.matched) {
@@ -4414,11 +4729,36 @@
       }
     }
 
+    applyStoredMuteState() {
+      let savedMuted = false;
+      try {
+        savedMuted = localStorage.getItem(CONFIG.MUTE_KEY) === "1";
+      } catch (_err) {
+        savedMuted = false;
+      }
+      this.syncMuteUI(savedMuted);
+    }
+
+    syncMuteUI(muted) {
+      this.audio.setMuted(muted);
+      if (this.elMuteIcon) this.elMuteIcon.textContent = muted ? "🔇" : "🔊";
+      if (this.elMenuSoundState) this.elMenuSoundState.textContent = muted ? "OFF" : "ON";
+      if (this.elPauseSoundState) this.elPauseSoundState.textContent = muted ? "OFF (MUTED)" : "ON";
+      if (this.elMuteBtn) {
+        this.elMuteBtn.classList.toggle("muted", muted);
+        this.elMuteBtn.setAttribute("aria-pressed", muted ? "true" : "false");
+        this.elMuteBtn.title = muted ? "Unmute Sound (M)" : "Mute Sound (M)";
+      }
+    }
+
     toggleMute() {
       const next = !this.audio.muted;
-      this.audio.setMuted(next);
-      this.elMuteIcon.textContent = next ? "🔇" : "🔊";
-      this.elMenuSoundState.textContent = next ? "OFF" : "ON";
+      this.syncMuteUI(next);
+      try {
+        localStorage.setItem(CONFIG.MUTE_KEY, next ? "1" : "0");
+      } catch (_err) {
+        // Ignore storage errors
+      }
     }
 
     togglePause() {
@@ -5202,6 +5542,18 @@
           this.audio.playSentryAlert();
           this.bugs.addPopup(this.chameleon.x + 20, this.chameleon.y - 68, "SENTRY ALERT!", "#ff4d5a");
         }
+        if (envEvents.sentryFootstep) {
+          this.audio.playSentryStep(envEvents.peakSentryAlert);
+        }
+        if (envEvents.vineMovedSound) {
+          this.audio.playVineRustle(0.35);
+        }
+        if (envEvents.predatorWarningTriggered) {
+          this.audio.playPredatorAlert(false);
+        }
+        if (envEvents.predatorLockTriggered) {
+          this.audio.playPredatorAlert(true);
+        }
 
         if (envEvents.overloadTriggered) {
           this.audio.playOverheat();
@@ -5226,8 +5578,11 @@
         const fwWarn = this.environment.getFlywheelWarningState();
         this.redlineBeepTimer = Math.max(0, this.redlineBeepTimer - dt);
         if (fwWarn.state === "critical" && this.redlineBeepTimer <= 0) {
-          this.audio.playRedlineWarning();
-          this.redlineBeepTimer = 0.85;
+          this.audio.playRedlineWarning(true);
+          this.redlineBeepTimer = 0.72;
+        } else if (fwWarn.state === "caution" && this.redlineBeepTimer <= 0) {
+          this.audio.playRedlineWarning(false);
+          this.redlineBeepTimer = 1.45;
         }
 
         this.startledTimer = Math.max(0, this.startledTimer - dt);
@@ -5347,7 +5702,16 @@
         }
 
         this.updateHUD(noiseLevel);
-        this.audio.updateRpmHum(this.tachometer.needleRpm, true, revving);
+        let avgFwRpm = this.tachometer.needleRpm;
+        if (this.environment.flywheels.length > 0) {
+          let sum = 0;
+          for (let i = 0; i < this.environment.flywheels.length; i++) {
+            sum += this.environment.flywheels[i].rpm;
+          }
+          avgFwRpm = sum / this.environment.flywheels.length;
+        }
+        this.audio.updateAmbient(dt, true);
+        this.audio.updateRpmHum(this.tachometer.needleRpm, true, revving, avgFwRpm);
         this.shakeTimer = Math.max(0, this.shakeTimer - dt);
       } else if (this.state === GAME_STATES.VICTORY) {
         this.victoryTimer += dt;
@@ -5381,7 +5745,8 @@
         }
 
         this.bugs.update(dt, this.elapsed, this.tachometer.needleRpm, true);
-        this.audio.updateRpmHum(0, false, false);
+        this.audio.updateAmbient(dt, false);
+        this.audio.updateRpmHum(0, false, false, 0);
 
         if (this.victoryTimer >= 5.6) {
           this.finishVictoryToEndScreen();
@@ -5405,6 +5770,8 @@
           this.chameleon.aimY
         );
         this.chameleon.updateVisuals(dt, demoZone.hex, false, this.elapsed);
+        this.audio.updateAmbient(dt, false);
+        this.audio.updateRpmHum(0, false, false, 0);
       }
     }
 
