@@ -385,6 +385,43 @@ body {
   transition: width 0.14s linear;
 }
 
+.level2-card {
+  border-color: rgba(41, 182, 255, 0.55);
+}
+
+.level2-card .tut-badge {
+  color: var(--cyan);
+}
+
+.l2-metrics {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.l2-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.78rem;
+  color: var(--text-muted);
+}
+
+.l2-row strong {
+  font-variant-numeric: tabular-nums;
+}
+
+.sentry-calm { color: #22f07d; }
+.sentry-warn { color: #ffd93d; }
+.sentry-danger { color: #ff4d5a; }
+
+.l2-tip {
+  font-size: 0.72rem;
+  line-height: 1.35;
+  color: var(--text-muted);
+  margin-top: 2px;
+}
+
 .fever-bar-fill {
   width: 0%;
   height: 100%;

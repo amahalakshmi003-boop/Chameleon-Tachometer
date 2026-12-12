@@ -99,6 +99,7 @@
       name: "Jungle Awakening",
       shortName: "JUNGLE AWAKENING",
       isStarter: true,
+      showWalkway: false,
       simpleVineNetwork: true,
       availablePigments: ["green", "red"],
       targetDuration: 18,
@@ -129,9 +130,17 @@
     },
     {
       id: 2,
-      name: "Crimson Vine Foundry",
-      shortName: "CRIMSON FOUNDRY",
-      targetCatches: 7,
+      name: "Twin Vine Challenge",
+      shortName: "TWIN VINE",
+      isTwinChallenge: true,
+      showWalkway: true,
+      twoVineLanes: true,
+      coupledFlywheels: true,
+      availablePigments: ["green", "red", "blue"],
+      timeLimit: 32,
+      requiredStableTime: 10,
+      speedPressure: 285,
+      targetCatches: 99,
       palette: {
         skyTop: "#240e1a",
         skyMid: "#471b2d",
@@ -145,33 +154,29 @@
         accent: "#ff4d5a"
       },
       flywheels: [
-        { nx: 0.18, ny: 0.27, rScale: 0.08, teeth: 12, speed: 1.15, targetPigment: "red", initialVine: "green" },
-        { nx: 0.37, ny: 0.20, rScale: 0.056, teeth: 8, speed: -1.6, targetPigment: "yellow", initialVine: "blue" },
-        { nx: 0.82, ny: 0.27, rScale: 0.084, teeth: 14, speed: 0.95, targetPigment: "purple", initialVine: "red" }
+        { nx: 0.36, ny: 0.27, rScale: 0.08, teeth: 12, speed: 1.15, targetPigment: "red", initialVine: "green" },
+        { nx: 0.64, ny: 0.27, rScale: 0.08, teeth: 12, speed: -1.15, targetPigment: "blue", initialVine: "red" }
       ],
       platforms: [
-        { nx: 0.26, ny: 0.49, nw: 0.14, kind: "mushroom_pad" },
-        { nx: 0.46, ny: 0.35, nw: 0.15, kind: "wood_ledge" },
-        { nx: 0.68, ny: 0.45, nw: 0.16, kind: "moss_stone" }
+        { nx: 0.20, ny: 0.48, nw: 0.14, kind: "wood_ledge" },
+        { nx: 0.66, ny: 0.48, nw: 0.14, kind: "moss_stone" }
       ],
       obstacles: [
-        { nx: 0.53, ny: 0.50, nw: 0.036, nh: 0.16, kind: "gear_post" },
-        { nx: 0.77, ny: 0.28, nw: 0.042, nh: 0.14, kind: "bramble" }
+        { nx: 0.48, ny: 0.11, nw: 0.04, nh: 0.12, kind: "bramble" }
       ],
       sentries: [
-        { nx: 0.51, ny: 0.35, span: 0.045, sensitivity: 1.0 },
-        { nx: 0.74, ny: 0.45, span: 0.05, sensitivity: 0.95 }
+        { nx: 0.50, ny: "walkway", span: 0.22, sensitivity: 1.15, wakeOnFullAlert: true }
       ],
       predators: [
-        { nx: 0.24, ny: 0.37, color: "#ff4d5a" },
-        { nx: 0.60, ny: 0.20, color: "#ffd93d" },
-        { nx: 0.92, ny: 0.42, color: "#b85cff" }
+        { nx: 0.18, ny: 0.34, color: "#ff4d5a" },
+        { nx: 0.84, ny: 0.34, color: "#29b6ff" }
       ]
     },
     {
       id: 3,
       name: "Sapphire Mist Walkways",
       shortName: "SAPPHIRE MIST",
+      showWalkway: true,
       targetCatches: 8,
       palette: {
         skyTop: "#052036",
@@ -699,9 +704,9 @@
         };
       });
 
-      // Build Vines — Level 1 uses one simple vine network; higher levels feature full multi-vine networks
+      // Build Vines — Level 1: 1 simple vine; Level 2: 2 separate vine lanes; Levels 3-5: full vine network
       this.vines = [];
-      const vineCount = lvl.simpleVineNetwork ? 1 : Math.max(8, this.flywheels.length * 2 + 2);
+      const vineCount = lvl.simpleVineNetwork ? 1 : (lvl.twoVineLanes ? 2 : Math.max(8, this.flywheels.length * 2 + 2));
       const primaryAssigned = new Set();
 
       for (let i = 0; i < vineCount; i++) {
@@ -712,11 +717,15 @@
         for (let f = 0; f < this.flywheels.length; f++) {
           if (!primaryAssigned.has(f)) {
             const fw = this.flywheels[f];
-            if (lvl.simpleVineNetwork || Math.abs(vx - fw.x) <= (w / vineCount) * 0.75) {
+            if (lvl.simpleVineNetwork || lvl.twoVineLanes || Math.abs(vx - fw.x) <= (w / vineCount) * 0.75) {
               primaryAssigned.add(f);
               linkedFlywheel = f;
               initialPigmentId = fw.initialVine;
-              vx = clamp(fw.x + (f % 2 === 0 ? -fw.r * 1.45 : fw.r * 1.45), 46, w - 46);
+              if (lvl.twoVineLanes) {
+                vx = Math.round(w * (f === 0 ? 0.19 : 0.81));
+              } else {
+                vx = clamp(fw.x + (f % 2 === 0 ? -fw.r * 1.45 : fw.r * 1.45), 46, w - 46);
+              }
               break;
             }
           }
@@ -823,9 +832,10 @@
       this.sentries = lvl.sentries.map((st, idx) => ({
         baseX: Math.round(st.nx * w),
         x: Math.round(st.nx * w),
-        y: Math.round(st.ny * h),
+        y: st.ny === "walkway" ? this.walkwayY : Math.round(st.ny * h),
         span: Math.round(st.span * w),
         sensitivity: st.sensitivity,
+        wakeOnFullAlert: Boolean(st.wakeOnFullAlert),
         phase: idx * 1.4,
         alert: 0,
         pulseTimer: 0,
@@ -1022,11 +1032,11 @@
         v.endY = v.length;
       }
 
-      // Evaluate Flywheel RPM physics, safe range stabilization, redline & critical limits
+      // Evaluate Flywheel RPM physics, coupled torque transfer, safe range stabilization, redline & critical limits
       let mismatchedCount = 0;
       let matchedCount = 0;
       let criticalFailure = null;
-      const lvlClimb = 175 + (this.level.id - 1) * 38;
+      const lvlClimb = this.level.speedPressure || (175 + (this.level.id - 1) * 38);
 
       for (let i = 0; i < this.flywheels.length; i++) {
         const fw = this.flywheels[i];
@@ -1038,7 +1048,6 @@
 
         if (fw.matched) {
           matchedCount++;
-          // Correct pigment stabilizes RPM smoothly inside safe operating range
           const stabilizeRate = fw.overdriveTimer > 0 ? 1500 : (fw.inOperatingRange ? 1150 : 780);
           if (fw.rpm > fw.safeTargetRpm) {
             fw.rpm = Math.max(fw.safeTargetRpm, fw.rpm - stabilizeRate * dt);
@@ -1047,16 +1056,28 @@
           }
         } else {
           mismatchedCount++;
-          // Incorrect pigment allows mechanical torque runaway toward redline & critical failure
           fw.rpm += lvlClimb * dt;
         }
+      }
 
-        // Spring-damped tachometer needle on flywheel
+      // Coupled flywheels exchange mechanical torque: an unstable partner pulls the coupled partner faster
+      if (this.level.coupledFlywheels && this.flywheels.length >= 2) {
+        const fwA = this.flywheels[0];
+        const fwB = this.flywheels[1];
+        if (!fwA.matched && fwB.rpm < fwA.rpm) {
+          fwB.rpm += Math.max(0, (fwA.rpm - fwB.safeTargetRpm) * 0.045) * dt;
+        }
+        if (!fwB.matched && fwA.rpm < fwB.rpm) {
+          fwA.rpm += Math.max(0, (fwB.rpm - fwA.safeTargetRpm) * 0.045) * dt;
+        }
+      }
+
+      for (let i = 0; i < this.flywheels.length; i++) {
+        const fw = this.flywheels[i];
         const force = (fw.rpm - fw.needleRpm) * 120;
         fw.needleVel += (force - fw.needleVel * 15) * dt;
         fw.needleRpm = clamp(fw.needleRpm + fw.needleVel * dt, 0, fw.criticalRpm);
 
-        // Drive physical wheel spin directly from live RPM
         const dir = Math.sign(fw.baseSpeed) || 1;
         const rpmSpin = (fw.needleRpm / 2200) * 2.15;
         fw.currentSpeed = dir * (0.45 + rpmSpin);
@@ -1112,17 +1133,24 @@
       }
 
       let triggeredAlert = false;
+      let sentryWoken = false;
       const effectiveNoise = this.flywheelSurgeTimer > 0 ? noiseLevel * 0.15 : noiseLevel;
       for (let i = 0; i < this.sentries.length; i++) {
         const s = this.sentries[i];
-        s.phase += dt * 1.25;
+        s.phase += dt * 1.15;
         s.x = s.baseX + Math.sin(s.phase) * s.span;
 
-        const gain = (effectiveNoise * s.sensitivity - 0.36) * 1.15;
+        const distToPlayer = Math.hypot(s.x - targetX, s.y - targetY);
+        const proximityMult = distToPlayer < 250 ? 1.35 : 0.85;
+        const gain = (effectiveNoise * s.sensitivity * proximityMult - 0.34) * 1.15;
         if (gain > 0) {
           s.alert = clamp(s.alert + gain * dt, 0, 1);
         } else {
-          s.alert = clamp(s.alert - 0.42 * dt, 0, 1);
+          s.alert = clamp(s.alert - 0.38 * dt, 0, 1);
+        }
+
+        if (s.alert >= 0.99 && s.wakeOnFullAlert) {
+          sentryWoken = true;
         }
 
         if (s.alert >= 0.96 && s.pulseTimer <= 0) {
@@ -1145,6 +1173,7 @@
 
       return {
         sentryAlerted: triggeredAlert,
+        sentryWoken: sentryWoken,
         overloadTriggered: overloadTriggered,
         criticalFailure: criticalFailure
       };
@@ -1665,6 +1694,21 @@
       const deckH = 24;
 
       ctx.save();
+      if (this.level.showWalkway === false) {
+        // Starter Level 1: Simple mossy forest branch instead of the full Central Jungle Walkway
+        drawRoundRect(ctx, left + 20, y, totalW * 0.62, 20, 10);
+        ctx.fillStyle = "#523720";
+        ctx.fill();
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = CONFIG.INK;
+        ctx.stroke();
+
+        ctx.fillStyle = "#22d472";
+        ctx.fillRect(left + 32, y + 2, totalW * 0.56, 5);
+        ctx.restore();
+        return;
+      }
+
       const postCount = 5;
       for (let i = 0; i < postCount; i++) {
         const px = left + (i / (postCount - 1)) * totalW;
@@ -3160,6 +3204,11 @@
       this.elTutStep3 = document.getElementById("tut-step-3");
       this.elTutTimerText = document.getElementById("tut-timer-text");
       this.elTutTimerBar = document.getElementById("tut-timer-bar");
+      this.level2Card = document.getElementById("level2-objective-card");
+      this.elL2Countdown = document.getElementById("l2-countdown-text");
+      this.elL2HoldText = document.getElementById("l2-hold-text");
+      this.elL2HoldBar = document.getElementById("l2-hold-bar");
+      this.elL2SentryState = document.getElementById("l2-sentry-state");
 
       this.audio = new AudioEngine();
       this.environment = new JungleEnvironment();
@@ -3185,6 +3234,8 @@
       this.currentLevelIndex = 0;
       this.levelCatches = 0;
       this.level1SafeTimer = 0;
+      this.level2Countdown = 32;
+      this.level2StableHold = 0;
       this.bannerTimer = 0;
       this.startledTimer = 0;
       this.snapNoiseSpike = 0;
@@ -3370,6 +3421,7 @@
         if (firstPress && (code === "KeyW" || code === "ArrowUp")) {
           if (this.chameleon.requestJump()) {
             this.audio.playJump(false);
+            this.emitAdjustmentSound(0.16, this.chameleon.x, this.chameleon.feetY);
             this.bugs.spawnBurst(this.chameleon.x, this.chameleon.feetY, "#85ffba", 6);
           }
         } else if (firstPress && (code === "KeyS" || code === "ArrowDown")) {
@@ -3505,6 +3557,8 @@
         e.preventDefault();
         if (!this.tachometer.nudge(e.deltaY < 0 ? 650 : -650)) {
           this.triggerInvalidFeedback(this.tachometer.cx, this.tachometer.cy - this.tachometer.radius - 12, "OVERHEATED!");
+        } else {
+          this.emitAdjustmentSound(0.16, this.tachometer.cx, this.tachometer.cy);
         }
       }, { passive: false });
     }
@@ -3519,6 +3573,13 @@
       }
     }
 
+    emitAdjustmentSound(amount, x, y) {
+      this.snapNoiseSpike = Math.min(1, this.snapNoiseSpike + amount);
+      if (this.environment.sentries.length > 0) {
+        this.bugs.spawnRing(x || this.chameleon.x, y || this.chameleon.y, "#ffd93d", 42);
+      }
+    }
+
     shiftPigmentZone(zoneId) {
       const res = this.tachometer.setZonePreset(zoneId);
       if (!res.ok) {
@@ -3529,6 +3590,7 @@
       const idx = getPigmentIndex(zoneId);
       const spec = PIGMENTS[idx];
       this.audio.playShiftColor(idx);
+      this.emitAdjustmentSound(0.32, this.tachometer.cx, this.tachometer.cy);
       this.bugs.spawnRing(this.chameleon.x, this.chameleon.y, spec.hex, 66);
       this.bugs.spawnRing(this.tachometer.cx, this.tachometer.cy, spec.hex, this.tachometer.radius + 22);
       this.updateColorSwitchUI();
@@ -3550,6 +3612,7 @@
       }
       const activeZone = this.tachometer.getActiveZone();
       const res = this.environment.shiftVinePigment(vine, activeZone.id);
+      this.emitAdjustmentSound(0.36, vine.endX, vine.endY);
 
       this.bugs.spawnBurst(vine.endX, vine.endY, activeZone.hex, 12);
       this.bugs.spawnRing(vine.endX, vine.endY, activeZone.hex, 48);
@@ -3659,9 +3722,11 @@
         this.revPedal.classList.remove("active");
         this.levelBanner.classList.add("hidden");
         if (this.tutorialCard) this.tutorialCard.classList.add("hidden");
+        if (this.level2Card) this.level2Card.classList.add("hidden");
         this.audio.updateRpmHum(0, false, false);
       } else {
         this.updateTutorialCard();
+        this.updateLevel2Card();
       }
 
       if (nextState === GAME_STATES.MENU) {
@@ -3706,6 +3771,8 @@
       const lvl = LEVELS[this.currentLevelIndex];
       this.levelCatches = 0;
       this.level1SafeTimer = 0;
+      this.level2Countdown = lvl.timeLimit || 32;
+      this.level2StableHold = 0;
       this.tachometer.setAllowedPigments(lvl.availablePigments);
       this.environment.configureLevel(lvl, this.viewWidth, this.viewHeight);
       this.chameleon.setLayout(
@@ -3719,6 +3786,7 @@
       this.showLevelBanner(lvl);
       this.updateHUD();
       this.updateTutorialCard();
+      this.updateLevel2Card();
     }
 
     startNewGame() {
@@ -3736,6 +3804,8 @@
       this.brambleCooldown = 0;
       this.redlineBeepTimer = 0;
       this.level1SafeTimer = 0;
+      this.level2Countdown = 32;
+      this.level2StableHold = 0;
 
       this.tachometer.reset();
       this.bugs.reset();
@@ -3775,6 +3845,22 @@
           this.audio.playLevelUp();
           this.bugs.bugs = [];
           this.bugs.addPopup(this.viewWidth * 0.5, 110, "JUNGLE AWAKENED! +300", "#85ffba");
+          this.loadLevel(this.currentLevelIndex + 1);
+        }
+        return;
+      }
+
+      if (currentLvl.isTwinChallenge) {
+        if (this.level2StableHold >= currentLvl.requiredStableTime) {
+          const bonus = 450 + Math.round(Math.max(0, this.level2Countdown) * 10);
+          this.score += bonus;
+          if (this.score > this.highScore) {
+            this.highScore = this.score;
+            this.saveHighScore(this.highScore);
+          }
+          this.audio.playLevelUp();
+          this.bugs.bugs = [];
+          this.bugs.addPopup(this.viewWidth * 0.5, 110, "TWIN VINES STABILIZED! +" + bonus, "#8fe0ff");
           this.loadLevel(this.currentLevelIndex + 1);
         }
         return;
@@ -3985,6 +4071,32 @@
       this.elTutTimerBar.style.width = Math.round(clamp(this.level1SafeTimer / lvl.targetDuration, 0, 1) * 100) + "%";
     }
 
+    updateLevel2Card() {
+      if (!this.level2Card) return;
+      const lvl = LEVELS[this.currentLevelIndex];
+      const visible = this.state === GAME_STATES.PLAYING && Boolean(lvl.isTwinChallenge);
+      this.level2Card.classList.toggle("hidden", !visible);
+      if (!visible) return;
+
+      this.elL2Countdown.textContent = Math.max(0, this.level2Countdown).toFixed(1) + "s";
+      this.elL2HoldText.textContent = this.level2StableHold.toFixed(1) + " / " + lvl.requiredStableTime.toFixed(1) + "s";
+      this.elL2HoldBar.style.width = Math.round(clamp(this.level2StableHold / lvl.requiredStableTime, 0, 1) * 100) + "%";
+
+      const s = this.environment.sentries[0];
+      const alertVal = s ? s.alert : 0;
+      this.elL2SentryState.classList.remove("sentry-calm", "sentry-warn", "sentry-danger");
+      if (alertVal >= 0.72) {
+        this.elL2SentryState.textContent = "WAKING! (" + Math.round(alertVal * 100) + "%)";
+        this.elL2SentryState.classList.add("sentry-danger");
+      } else if (alertVal >= 0.35) {
+        this.elL2SentryState.textContent = "LISTENING (" + Math.round(alertVal * 100) + "%)";
+        this.elL2SentryState.classList.add("sentry-warn");
+      } else {
+        this.elL2SentryState.textContent = "QUIET (" + Math.round(alertVal * 100) + "%)";
+        this.elL2SentryState.classList.add("sentry-calm");
+      }
+    }
+
     updateHUD(noiseLevel) {
       const lvl = LEVELS[this.currentLevelIndex];
       const net = this.environment.getNetworkSummary();
@@ -4074,7 +4186,8 @@
         }
 
         this.snapNoiseSpike = Math.max(0, this.snapNoiseSpike - dt * 1.4);
-        const noiseLevel = clamp(rpmRatio * 0.85 + (revving ? 0.12 : 0) + this.snapNoiseSpike, 0, 1);
+        const dragNoise = this.tachometer.isDragging ? 0.25 : 0;
+        const noiseLevel = clamp(rpmRatio * 0.72 + (revving ? 0.14 : 0) + dragNoise + this.snapNoiseSpike, 0, 1);
 
         const envEvents = this.environment.update(
           dt,
@@ -4085,6 +4198,17 @@
           this.chameleon.x,
           this.chameleon.y
         );
+
+        if (envEvents.sentryWoken) {
+          this.audio.playCriticalFailure();
+          this.triggerEndScreen(
+            false,
+            "Your adjustments made too much noise and woke the patrolling Walkway Sentry!",
+            "SENTRY AWOKEN!",
+            "Detected on the Walkway!"
+          );
+          return;
+        }
 
         if (envEvents.sentryAlerted) {
           this.startledTimer = 1.8;
@@ -4131,6 +4255,7 @@
 
         this.chameleon.updatePhysics(dt, this.getWalkwayMoveDir(), this.environment, {
           onLand: (lx, ly) => {
+            this.emitAdjustmentSound(0.14, lx, ly);
             this.bugs.spawnBurst(lx, ly, "#85ffba", 5);
           },
           onMushroomBounce: (mx, my) => {
@@ -4175,6 +4300,38 @@
           this.updateTutorialCard();
           if (this.level1SafeTimer >= currentLvl.targetDuration) {
             this.checkLevelCompletion();
+            return;
+          }
+        }
+
+        // Level 2: Twin Vine Challenge (countdown + both coupled flywheels stable below redline)
+        if (currentLvl.isTwinChallenge && this.environment.flywheels.length >= 2) {
+          this.level2Countdown -= dt;
+          const fw0 = this.environment.flywheels[0];
+          const fw1 = this.environment.flywheels[1];
+          const bothStable = fw0.matched && fw1.matched &&
+            fw0.rpm <= fw0.safeMaxRpm && fw1.rpm <= fw1.safeMaxRpm &&
+            fw0.rpm < fw0.redlineRpm && fw1.rpm < fw1.redlineRpm;
+
+          if (bothStable) {
+            this.level2StableHold = Math.min(currentLvl.requiredStableTime, this.level2StableHold + dt);
+          } else {
+            this.level2StableHold = Math.max(0, this.level2StableHold - dt * 0.5);
+          }
+          this.updateLevel2Card();
+
+          if (this.level2StableHold >= currentLvl.requiredStableTime && bothStable) {
+            this.checkLevelCompletion();
+            return;
+          }
+          if (this.level2Countdown <= 0) {
+            this.audio.playCriticalFailure();
+            this.triggerEndScreen(
+              false,
+              "The countdown expired before both coupled flywheels stabilized!",
+              "TIME EXPIRED!",
+              "Twin Vines Unstable!"
+            );
             return;
           }
         }
