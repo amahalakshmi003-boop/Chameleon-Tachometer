@@ -395,16 +395,61 @@
         </div>
       </section>
 
-      <!-- Game Over / Victory Screen -->
+      <!-- Stage / Final Victory Screen -->
+      <section id="victory-screen" class="overlay-screen hidden" role="dialog" aria-labelledby="victory-title">
+        <div class="modal-card glass-panel compact-card victory-panel">
+          <div id="victory-badge" class="title-badge victory-badge">STAGE CLEARED!</div>
+          <h2 id="victory-title" class="modal-title victory-title">Jungle Awakening Complete!</h2>
+          <p id="victory-reason" class="modal-subtitle">All flywheel networks harmonized below redline.</p>
+
+          <ul id="victory-checklist" class="win-checklist" aria-label="Victory Conditions Verified">
+            <li class="win-check-item"><span>✓</span><span>All flywheels remained below critical redline</span></li>
+            <li class="win-check-item"><span>✓</span><span>Target operating conditions maintained</span></li>
+            <li id="victory-threat-check" class="win-check-item"><span>✓</span><span>Sentries stayed calm &amp; predators evaded</span></li>
+          </ul>
+
+          <div class="stats-grid">
+            <div class="stat-box">
+              <span class="stat-label">STAGE BONUS</span>
+              <span id="vic-bonus" class="stat-val">+300</span>
+            </div>
+            <div class="stat-box">
+              <span class="stat-label">TOTAL SCORE</span>
+              <span id="vic-score" class="stat-val">0</span>
+            </div>
+            <div class="stat-box">
+              <span class="stat-label">TIME LEFT</span>
+              <span id="vic-time" class="stat-val">0.0s</span>
+            </div>
+            <div class="stat-box">
+              <span class="stat-label">BEST SCORE</span>
+              <span id="vic-best" class="stat-val">0</span>
+            </div>
+          </div>
+
+          <div class="menu-actions">
+            <button id="btn-victory-continue" class="jungle-btn btn-primary" type="button">Continue →</button>
+            <button id="btn-victory-retry" class="jungle-btn btn-secondary" type="button">↻ Retry Level</button>
+            <button id="btn-victory-levels" class="jungle-btn btn-secondary" type="button">Select Level</button>
+            <button id="btn-victory-menu" class="jungle-btn btn-danger" type="button">Main Menu</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Game Over Screen -->
       <section id="gameover-screen" class="overlay-screen hidden" role="dialog" aria-labelledby="gameover-title">
-        <div class="modal-card glass-panel compact-card">
-          <div id="gameover-badge" class="title-badge">EXPEDITION COMPLETE</div>
-          <h2 id="gameover-title" class="modal-title">Canopy Overrun!</h2>
+        <div class="modal-card glass-panel compact-card gameover-panel">
+          <div id="gameover-badge" class="title-badge gameover-badge">CANOPY ALERT • GAME OVER</div>
+          <h2 id="gameover-title" class="modal-title gameover-title">Game Over!</h2>
           <p id="gameover-reason" class="modal-subtitle"></p>
 
           <div class="stats-grid">
             <div class="stat-box">
-              <span class="stat-label">FINAL SCORE</span>
+              <span class="stat-label">LEVEL</span>
+              <span id="go-level" class="stat-val">LVL 1/5</span>
+            </div>
+            <div class="stat-box">
+              <span class="stat-label">SCORE</span>
               <span id="go-score" class="stat-val">0</span>
             </div>
             <div class="stat-box">
@@ -412,19 +457,15 @@
               <span id="go-best" class="stat-val">0</span>
             </div>
             <div class="stat-box">
-              <span class="stat-label">MAX COMBO</span>
-              <span id="go-combo" class="stat-val">x1</span>
-            </div>
-            <div class="stat-box">
-              <span class="stat-label">BUGS CAUGHT</span>
-              <span id="go-caught" class="stat-val">0</span>
+              <span class="stat-label">MAX COMBO / BUGS</span>
+              <span class="stat-val"><span id="go-combo">x1</span> • <span id="go-caught">0</span></span>
             </div>
           </div>
 
           <div class="menu-actions">
-            <button id="btn-play-again" class="jungle-btn btn-primary" type="button">Play Again</button>
-            <button id="btn-go-levels" class="jungle-btn btn-secondary" type="button">Select Level</button>
-            <button id="btn-go-menu" class="jungle-btn btn-secondary" type="button">Main Menu</button>
+            <button id="btn-retry-level" class="jungle-btn btn-primary" type="button">↻ Retry Level</button>
+            <button id="btn-go-continue" class="jungle-btn btn-secondary" type="button">Continue</button>
+            <button id="btn-go-menu" class="jungle-btn btn-danger" type="button">Main Menu</button>
           </div>
         </div>
       </section>

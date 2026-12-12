@@ -106,6 +106,7 @@
       showWalkway: false,
       simpleVineNetwork: true,
       availablePigments: ["green", "red"],
+      timeLimit: 45,
       targetDuration: 18,
       targetCatches: 99,
       palette: {
@@ -377,6 +378,7 @@
     PLAYING: "playing",
     PAUSED: "paused",
     VICTORY: "victory",
+    STAGE_VICTORY: "stagevictory",
     GAMEOVER: "gameover",
     EXIT: "exit"
   };
@@ -3866,6 +3868,7 @@
         levelselect: document.getElementById("level-select-screen"),
         instructions: document.getElementById("instructions-screen"),
         pause: document.getElementById("pause-screen"),
+        stagevictory: document.getElementById("victory-screen"),
         gameover: document.getElementById("gameover-screen"),
         exit: document.getElementById("exit-screen")
       };
@@ -3920,9 +3923,22 @@
       this.elLevelPreview = document.getElementById("menu-level-preview");
       this.elLevelCardsGrid = document.getElementById("level-cards-grid");
       this.elLevelSelectSummary = document.getElementById("level-select-summary");
+      this.elVictoryBadge = document.getElementById("victory-badge");
+      this.elVictoryTitle = document.getElementById("victory-title");
+      this.elVictoryReason = document.getElementById("victory-reason");
+      this.elVictoryThreatCheck = document.getElementById("victory-threat-check");
+      this.elVicBonus = document.getElementById("vic-bonus");
+      this.elVicScore = document.getElementById("vic-score");
+      this.elVicTime = document.getElementById("vic-time");
+      this.elVicBest = document.getElementById("vic-best");
+      this.btnVictoryContinue = document.getElementById("btn-victory-continue");
       this.elGameoverBadge = document.getElementById("gameover-badge");
       this.elGameoverTitle = document.getElementById("gameover-title");
       this.elGameoverReason = document.getElementById("gameover-reason");
+      this.elGoLevel = document.getElementById("go-level");
+      this.lastVictoryBonus = 0;
+      this.lastCompletedLevelIndex = 0;
+      this.lastVictoryIsFinal = false;
       this.tutorialCard = document.getElementById("guided-tutorial-card");
       this.elTutStep1 = document.getElementById("tut-step-1");
       this.elTutStep2 = document.getElementById("tut-step-2");
@@ -4294,11 +4310,16 @@
 
       bindBtn("btn-pause", () => this.togglePause());
       bindBtn("btn-resume", () => this.setState(GAME_STATES.PLAYING));
-      bindBtn("btn-restart-pause", () => this.startNewGame());
+      bindBtn("btn-restart-pause", () => this.retryCurrentLevel());
       bindBtn("btn-quit-menu", () => this.setState(GAME_STATES.MENU));
 
-      bindBtn("btn-play-again", () => this.startNewGame());
-      bindBtn("btn-go-levels", () => this.setState(GAME_STATES.LEVEL_SELECT));
+      bindBtn("btn-victory-continue", () => this.continueAfterVictory());
+      bindBtn("btn-victory-retry", () => this.retryCompletedLevel());
+      bindBtn("btn-victory-levels", () => this.setState(GAME_STATES.LEVEL_SELECT));
+      bindBtn("btn-victory-menu", () => this.setState(GAME_STATES.MENU));
+
+      bindBtn("btn-retry-level", () => this.retryCurrentLevel());
+      bindBtn("btn-go-continue", () => this.setState(GAME_STATES.LEVEL_SELECT));
       bindBtn("btn-go-menu", () => this.setState(GAME_STATES.MENU));
       bindBtn("btn-reenter", () => this.setState(GAME_STATES.MENU));
 
@@ -4985,65 +5006,90 @@
       }
     }
 
-    checkLevelCompletion() {
-      const currentLvl = LEVELS[this.currentLevelIndex];
-      if (currentLvl.isStarter) {
-        if (this.level1SafeTimer >= currentLvl.targetDuration) {
-          this.score += 300;
-          if (this.score > this.highScore) {
-            this.highScore = this.score;
-            this.saveHighScore(this.highScore);
-          }
-          this.recordLevelCompletion(currentLvl.id, this.score);
-          this.audio.playLevelUp();
-          this.bugs.bugs = [];
-          this.bugs.addPopup(this.viewWidth * 0.5, 110, "JUNGLE AWAKENED! +300", "#85ffba");
-          this.loadLevel(this.currentLevelIndex + 1);
-        }
+    retryCurrentLevel() {
+      this.startNewGame(this.currentLevelIndex + 1);
+    }
+
+    retryCompletedLevel() {
+      this.startNewGame(this.lastCompletedLevelIndex + 1);
+    }
+
+    continueAfterVictory() {
+      if (this.lastVictoryIsFinal || this.lastCompletedLevelIndex + 1 >= LEVELS.length) {
+        this.setState(GAME_STATES.LEVEL_SELECT);
         return;
+      }
+      this.bugs.bugs = [];
+      this.tachometer.reset();
+      this.loadLevel(this.lastCompletedLevelIndex + 1);
+      this.setState(GAME_STATES.PLAYING);
+    }
+
+    areWinConditionsMet() {
+      const currentLvl = LEVELS[this.currentLevelIndex];
+      if (this.lives <= 0 || this.environment.instability >= 100) return false;
+
+      // Predator detection must remain strictly below critical limit (1.0)
+      if (this.environment.watcherExposure >= 1) return false;
+
+      // All active sentries must remain asleep (not triggered awake)
+      for (let i = 0; i < this.environment.sentries.length; i++) {
+        const s = this.environment.sentries[i];
+        if (s.wakeOnFullAlert && s.alert >= 0.99) return false;
+      }
+
+      // All required flywheels must stay below redline and not failed
+      for (let i = 0; i < this.environment.flywheels.length; i++) {
+        const fw = this.environment.flywheels[i];
+        if (fw.failed || fw.rpm >= fw.redlineRpm) return false;
+      }
+
+      // Level-specific operating conditions & objective timer
+      if (currentLvl.isStarter) {
+        return this.level1SafeTimer >= currentLvl.targetDuration;
       }
 
       if (currentLvl.isTwinChallenge || currentLvl.isWatchersLevel || currentLvl.isSilentLevel || currentLvl.isFinalLevel) {
-        if (this.level2StableHold >= currentLvl.requiredStableTime) {
-          const base = currentLvl.isFinalLevel
-            ? 1500
-            : (currentLvl.isSilentLevel ? 800 : (currentLvl.isWatchersLevel ? 600 : 450));
-          const bonus = base + Math.round(Math.max(0, this.level2Countdown) * (currentLvl.isFinalLevel ? 15 : 10));
-          this.score += bonus;
-          if (this.score > this.highScore) {
-            this.highScore = this.score;
-            this.saveHighScore(this.highScore);
-          }
-          this.recordLevelCompletion(currentLvl.id, this.score);
-
-          if (currentLvl.isFinalLevel) {
-            this.startVictorySequence(bonus);
-            return;
-          }
-
-          this.audio.playLevelUp();
-          this.bugs.bugs = [];
-          const msg = currentLvl.isSilentLevel
-            ? "SILENT JUNGLE MASTERED! +"
-            : (currentLvl.isWatchersLevel ? "WATCHERS EVADED! +" : "TWIN VINES STABILIZED! +");
-          this.bugs.addPopup(this.viewWidth * 0.5, 110, msg + bonus, "#ffd93d");
-          this.loadLevel(this.currentLevelIndex + 1);
+        for (let i = 0; i < this.environment.flywheels.length; i++) {
+          const fw = this.environment.flywheels[i];
+          if (!fw.matched || fw.rpm > fw.safeMaxRpm) return false;
         }
-        return;
+        return this.level2StableHold >= currentLvl.requiredStableTime;
       }
 
       const net = this.environment.getNetworkSummary();
-      if (net.allSynced && this.levelCatches >= currentLvl.targetCatches) {
-        this.recordLevelCompletion(currentLvl.id, this.score);
-        if (this.currentLevelIndex + 1 < LEVELS.length) {
-          this.audio.playLevelUp();
-          this.bugs.bugs = [];
-          this.loadLevel(this.currentLevelIndex + 1);
-        } else {
-          this.audio.playLevelUp();
-          this.triggerEndScreen(true);
-        }
+      return net.allSynced && this.levelCatches >= currentLvl.targetCatches;
+    }
+
+    checkLevelCompletion() {
+      if (!this.areWinConditionsMet()) return;
+
+      const currentLvl = LEVELS[this.currentLevelIndex];
+      const base = currentLvl.isStarter
+        ? 300
+        : (currentLvl.isFinalLevel
+          ? 1500
+          : (currentLvl.isSilentLevel ? 800 : (currentLvl.isWatchersLevel ? 600 : 450)));
+      const timeMult = currentLvl.isFinalLevel ? 15 : 10;
+      const bonus = base + Math.round(Math.max(0, this.level2Countdown) * (currentLvl.isStarter ? 5 : timeMult));
+
+      this.score += bonus;
+      if (this.score > this.highScore) {
+        this.highScore = this.score;
+        this.saveHighScore(this.highScore);
       }
+      this.recordLevelCompletion(currentLvl.id, this.score);
+      this.lastCompletedLevelIndex = this.currentLevelIndex;
+      this.lastVictoryBonus = bonus;
+
+      if (currentLvl.isFinalLevel) {
+        this.startVictorySequence(bonus);
+        return;
+      }
+
+      this.audio.playLevelUp();
+      this.bugs.bugs = [];
+      this.triggerVictoryScreen(currentLvl, bonus, Math.max(0, this.level2Countdown), false);
     }
 
     evaluateTongueHit() {
@@ -5179,14 +5225,59 @@
       }
     }
 
-    triggerEndScreen(isVictory, reasonText, customBadge, customTitle) {
-      this.elGameoverBadge.textContent = customBadge || (isVictory ? "ALL 5 LEVELS CLEARED!" : "EXPEDITION COMPLETE");
-      this.elGameoverTitle.textContent = customTitle || (isVictory ? "Jungle Champion!" : "Canopy Overrun!");
-      if (this.elGameoverReason) {
-        this.elGameoverReason.textContent = reasonText || (isVictory
-          ? "Every chromatic flywheel network harmonized across all 5 levels!"
-          : "The jungle canopy fell out of balance.");
+    triggerVictoryScreen(lvlDef, bonus, timeLeftSec, isFinalCampaign) {
+      this.lastVictoryIsFinal = Boolean(isFinalCampaign);
+      if (this.elVictoryBadge) {
+        this.elVictoryBadge.textContent = isFinalCampaign
+          ? "ALL 5 LEVELS CLEARED!"
+          : ("LEVEL " + lvlDef.id + " OF " + LEVELS.length + " CLEARED!");
       }
+      if (this.elVictoryTitle) {
+        this.elVictoryTitle.textContent = isFinalCampaign
+          ? "Jungle Champion!"
+          : (lvlDef.name + " Complete!");
+      }
+      if (this.elVictoryReason) {
+        this.elVictoryReason.textContent = isFinalCampaign
+          ? "You harmonized all 5 coupled flywheels, outsmarted the sentries, and evaded the Predator Watchers!"
+          : ("Next stage unlocked: Level " + (lvlDef.id + 1) + " — " + LEVELS[lvlDef.id].name + ".");
+      }
+      if (this.elVictoryThreatCheck) {
+        const threatMsg = lvlDef.sentries.length > 0 && lvlDef.activeWatchers
+          ? "Sentries remained asleep & predator detection stayed safe"
+          : (lvlDef.sentries.length > 0
+            ? "Walkway sentries remained asleep"
+            : (lvlDef.activeWatchers
+              ? "Camouflage Watchers stayed below critical detection"
+              : "Canopy harmony maintained without threat escalation"));
+        const textSpan = this.elVictoryThreatCheck.querySelector("span:last-child");
+        if (textSpan) textSpan.textContent = threatMsg;
+      }
+      if (this.elVicBonus) this.elVicBonus.textContent = "+" + bonus;
+      if (this.elVicScore) this.elVicScore.textContent = String(this.score);
+      if (this.elVicTime) this.elVicTime.textContent = Math.max(0, timeLeftSec).toFixed(1) + "s";
+      if (this.elVicBest) this.elVicBest.textContent = String(this.highScore);
+      if (this.btnVictoryContinue) {
+        this.btnVictoryContinue.textContent = isFinalCampaign
+          ? "Continue → Level Map"
+          : ("Continue → Level " + (lvlDef.id + 1));
+      }
+      this.setState(GAME_STATES.STAGE_VICTORY);
+    }
+
+    triggerEndScreen(isVictory, reasonText, customBadge, customTitle) {
+      if (isVictory) {
+        const lvl = LEVELS[this.currentLevelIndex];
+        this.triggerVictoryScreen(lvl, this.lastVictoryBonus || 0, Math.max(0, this.level2Countdown), Boolean(lvl.isFinalLevel));
+        return;
+      }
+      const lvl = LEVELS[this.currentLevelIndex];
+      this.elGameoverBadge.textContent = customBadge || ("LEVEL " + lvl.id + " FAILED • GAME OVER");
+      this.elGameoverTitle.textContent = customTitle || "Canopy Overrun!";
+      if (this.elGameoverReason) {
+        this.elGameoverReason.textContent = reasonText || "A critical threshold was exceeded before the stage stabilized.";
+      }
+      if (this.elGoLevel) this.elGoLevel.textContent = "LVL " + lvl.id + "/5";
       document.getElementById("go-score").textContent = String(this.score);
       document.getElementById("go-best").textContent = String(this.highScore);
       document.getElementById("go-combo").textContent = "x" + this.maxCombo;
@@ -5197,6 +5288,9 @@
     startVictorySequence(bonus) {
       this.victoryTimer = 0;
       this.victoryFireworkTimer = 0;
+      this.lastVictoryBonus = bonus;
+      this.lastCompletedLevelIndex = this.currentLevelIndex;
+      this.lastVictoryIsFinal = true;
       this.setState(GAME_STATES.VICTORY);
       this.audio.playGrandVictory();
       this.bugs.bugs = [];
@@ -5218,12 +5312,7 @@
     }
 
     finishVictoryToEndScreen() {
-      this.triggerEndScreen(
-        true,
-        "You harmonized all 5 coupled flywheel networks, outsmarted the sentries, and evaded the Predator Watchers!",
-        "ALL 5 LEVELS CLEARED!",
-        "Jungle Champion!"
-      );
+      this.triggerVictoryScreen(LEVELS[4], this.lastVictoryBonus || 1500, Math.max(0, this.level2Countdown), true);
     }
 
     updateColorSwitchUI() {
@@ -5289,14 +5378,13 @@
       this.elWave.textContent = "LVL " + lvl.id + "/5";
 
       // 2. Countdown Timer (consistent across all 5 levels)
-      const remainingSec = lvl.isStarter
-        ? Math.max(0, lvl.targetDuration - this.level1SafeTimer)
-        : (typeof lvl.timeLimit === "number" ? Math.max(0, this.level2Countdown) : 0);
+      const remainingSec = typeof lvl.timeLimit === "number"
+        ? Math.max(0, this.level2Countdown)
+        : Math.max(0, (lvl.targetDuration || 18) - this.level1SafeTimer);
       if (this.elTimer && this.elTimerPill) {
         this.elTimer.textContent = remainingSec.toFixed(1) + "s";
-        const hasTimePressure = !lvl.isStarter;
-        this.elTimerPill.classList.toggle("critical", hasTimePressure && remainingSec <= 5);
-        this.elTimerPill.classList.toggle("warn", hasTimePressure && remainingSec > 5 && remainingSec <= 10);
+        this.elTimerPill.classList.toggle("critical", remainingSec <= 5);
+        this.elTimerPill.classList.toggle("warn", remainingSec > 5 && remainingSec <= 10);
       }
 
       // 3. Stage Stability Progress (consistent across all 5 levels)
@@ -5633,15 +5721,26 @@
           }
         );
 
-        // Level 1: Jungle Awakening win timer (keep flywheel below redline for targetDuration)
+        // Level 1: Jungle Awakening win & countdown check
         if (currentLvl.isStarter && this.environment.flywheels.length > 0) {
+          this.level2Countdown -= dt;
           const fw0 = this.environment.flywheels[0];
-          if (fw0.rpm < fw0.redlineRpm) {
+          if (fw0.rpm < fw0.redlineRpm && !fw0.failed) {
             this.level1SafeTimer = Math.min(currentLvl.targetDuration, this.level1SafeTimer + dt);
           }
           this.updateTutorialCard();
-          if (this.level1SafeTimer >= currentLvl.targetDuration) {
+          if (this.areWinConditionsMet()) {
             this.checkLevelCompletion();
+            return;
+          }
+          if (this.level2Countdown <= 0) {
+            this.audio.playCriticalFailure();
+            this.triggerEndScreen(
+              false,
+              "The starter countdown reached zero before keeping the flywheel below redline for 18 seconds!",
+              "TIME EXPIRED!",
+              "Countdown Reached Zero!"
+            );
             return;
           }
         }
@@ -5665,7 +5764,7 @@
           }
           this.updateLevel2Card();
 
-          if (this.level2StableHold >= currentLvl.requiredStableTime && allStable) {
+          if (this.areWinConditionsMet()) {
             this.checkLevelCompletion();
             return;
           }
