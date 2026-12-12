@@ -98,6 +98,10 @@
       id: 1,
       name: "Jungle Awakening",
       shortName: "JUNGLE AWAKENING",
+      difficulty: "Starter",
+      difficultyTier: 1,
+      difficultyClass: "diff-starter",
+      description: "1 Flywheel • 2 Pigments • Guided safe RPM training with calm canopy.",
       isStarter: true,
       showWalkway: false,
       simpleVineNetwork: true,
@@ -132,6 +136,10 @@
       id: 2,
       name: "Twin Vine Challenge",
       shortName: "TWIN VINE",
+      difficulty: "Moderate",
+      difficultyTier: 2,
+      difficultyClass: "diff-moderate",
+      description: "2 Coupled Flywheels • 3 Pigments • Sound-sensitive Sentry on the walkway.",
       isTwinChallenge: true,
       showWalkway: true,
       twoVineLanes: true,
@@ -176,6 +184,10 @@
       id: 3,
       name: "Camouflage Watchers",
       shortName: "WATCHERS",
+      difficulty: "Challenging",
+      difficultyTier: 3,
+      difficultyClass: "diff-challenging",
+      description: "3 Coupled Flywheels • 4 Pigments • Sweeping Predator Watchers & vines.",
       isWatchersLevel: true,
       showWalkway: true,
       coupledFlywheels: true,
@@ -223,6 +235,10 @@
       id: 4,
       name: "Silent Jungle",
       shortName: "SILENT JUNGLE",
+      difficulty: "Expert",
+      difficultyTier: 4,
+      difficultyClass: "diff-expert",
+      description: "4 Networks • All 5 Pigments • 2 Sentries, Camo Zones & 18 Adjustments.",
       isSilentLevel: true,
       showWalkway: true,
       coupledFlywheels: true,
@@ -273,6 +289,10 @@
       id: 5,
       name: "Predator's Redline",
       shortName: "PREDATOR'S REDLINE",
+      difficulty: "Extreme",
+      difficultyTier: 5,
+      difficultyClass: "diff-extreme",
+      description: "5 Coupled Flywheels • Dynamic RPM waves, 3 Sentries & Fast Watchers.",
       isFinalLevel: true,
       showWalkway: true,
       coupledFlywheels: true,
@@ -345,11 +365,13 @@
     FLYWHEEL_COOLDOWN: 3.8,
     FLYWHEEL_SURGE: 2.4,
     HIGHSCORE_KEY: "g0953_chameleon_tachometer_best",
+    PROGRESS_KEY: "g0953_chameleon_progress_v1",
     INK: "#041812"
   };
 
   const GAME_STATES = {
     MENU: "menu",
+    LEVEL_SELECT: "levelselect",
     INSTRUCTIONS: "instructions",
     PLAYING: "playing",
     PAUSED: "paused",
@@ -3532,6 +3554,7 @@
 
       this.screens = {
         menu: document.getElementById("menu-screen"),
+        levelselect: document.getElementById("level-select-screen"),
         instructions: document.getElementById("instructions-screen"),
         pause: document.getElementById("pause-screen"),
         gameover: document.getElementById("gameover-screen"),
@@ -3566,6 +3589,8 @@
       this.elMuteIcon = document.getElementById("mute-icon");
       this.elMenuSoundState = document.getElementById("menu-sound-state");
       this.elLevelPreview = document.getElementById("menu-level-preview");
+      this.elLevelCardsGrid = document.getElementById("level-cards-grid");
+      this.elLevelSelectSummary = document.getElementById("level-select-summary");
       this.elGameoverBadge = document.getElementById("gameover-badge");
       this.elGameoverTitle = document.getElementById("gameover-title");
       this.elGameoverReason = document.getElementById("gameover-reason");
@@ -3629,6 +3654,7 @@
 
       this.score = 0;
       this.highScore = this.loadHighScore();
+      this.progress = this.loadProgress();
       this.combo = 1;
       this.maxCombo = 1;
       this.caughtCount = 0;
@@ -3677,16 +3703,218 @@
       }
     }
 
+    loadProgress() {
+      const fallback = { unlockedLevel: 1, completedLevels: [], levelBestScores: {} };
+      try {
+        const raw = localStorage.getItem(CONFIG.PROGRESS_KEY);
+        if (!raw) return fallback;
+        const parsed = JSON.parse(raw);
+        if (!parsed || typeof parsed !== "object") return fallback;
+
+        const completed = Array.isArray(parsed.completedLevels)
+          ? parsed.completedLevels
+            .map((n) => parseInt(n, 10))
+            .filter((n) => n >= 1 && n <= LEVELS.length)
+          : [];
+        const uniqueCompleted = Array.from(new Set(completed)).sort((a, b) => a - b);
+        const maxFromCompleted = uniqueCompleted.length > 0
+          ? Math.min(LEVELS.length, Math.max(...uniqueCompleted) + 1)
+          : 1;
+        const unlocked = clamp(Math.max(parseInt(parsed.unlockedLevel, 10) || 1, maxFromCompleted), 1, LEVELS.length);
+
+        const bestScores = {};
+        if (parsed.levelBestScores && typeof parsed.levelBestScores === "object") {
+          for (let i = 1; i <= LEVELS.length; i++) {
+            const val = parseInt(parsed.levelBestScores[String(i)], 10);
+            if (val > 0) bestScores[String(i)] = val;
+          }
+        }
+        return {
+          unlockedLevel: unlocked,
+          completedLevels: uniqueCompleted,
+          levelBestScores: bestScores
+        };
+      } catch (_err) {
+        return fallback;
+      }
+    }
+
+    saveProgress() {
+      try {
+        localStorage.setItem(CONFIG.PROGRESS_KEY, JSON.stringify(this.progress));
+      } catch (_err) {
+        // Ignore storage errors
+      }
+    }
+
+    isLevelUnlocked(levelId) {
+      return levelId === 1
+        || levelId <= this.progress.unlockedLevel
+        || this.progress.completedLevels.includes(levelId);
+    }
+
+    isLevelCompleted(levelId) {
+      return this.progress.completedLevels.includes(levelId);
+    }
+
+    recordLevelCompletion(levelId, scoreVal) {
+      if (!this.progress.completedLevels.includes(levelId)) {
+        this.progress.completedLevels.push(levelId);
+        this.progress.completedLevels.sort((a, b) => a - b);
+      }
+      const nextUnlock = Math.min(LEVELS.length, levelId + 1);
+      if (nextUnlock > this.progress.unlockedLevel) {
+        this.progress.unlockedLevel = nextUnlock;
+      }
+      const key = String(levelId);
+      const prevBest = this.progress.levelBestScores[key] || 0;
+      if (scoreVal > prevBest) {
+        this.progress.levelBestScores[key] = scoreVal;
+      }
+      this.saveProgress();
+      this.renderLevelSelectScreen();
+    }
+
+    renderLevelSelectScreen() {
+      if (!this.elLevelCardsGrid) return;
+      const unlockedCount = LEVELS.filter((lvl) => this.isLevelUnlocked(lvl.id)).length;
+      const completedCount = this.progress.completedLevels.length;
+
+      if (this.elLevelSelectSummary) {
+        this.elLevelSelectSummary.textContent =
+          "Unlocked " + unlockedCount + " / " + LEVELS.length + " Stages  •  Completed " +
+          completedCount + " / " + LEVELS.length + "  •  Replay cleared levels anytime!";
+      }
+
+      this.elLevelCardsGrid.innerHTML = "";
+      LEVELS.forEach((lvl) => {
+        const unlocked = this.isLevelUnlocked(lvl.id);
+        const completed = this.isLevelCompleted(lvl.id);
+        const bestScore = this.progress.levelBestScores[String(lvl.id)] || 0;
+
+        const card = document.createElement("article");
+        card.className = "level-card " + (completed ? "unlocked completed" : (unlocked ? "unlocked" : "locked"));
+
+        const top = document.createElement("div");
+        top.className = "lc-top";
+
+        const num = document.createElement("span");
+        num.className = "lc-num";
+        num.textContent = "LEVEL " + lvl.id;
+
+        const status = document.createElement("span");
+        status.className = "lc-status " + (completed ? "status-completed" : (unlocked ? "status-unlocked" : "status-locked"));
+        status.textContent = completed ? "CLEARED ✓" : (unlocked ? "UNLOCKED" : "🔒 LOCKED");
+
+        top.appendChild(num);
+        top.appendChild(status);
+
+        const title = document.createElement("h3");
+        title.className = "lc-title";
+        title.textContent = lvl.name;
+
+        const diffRow = document.createElement("div");
+        diffRow.className = "lc-difficulty-row";
+
+        const diffBadge = document.createElement("span");
+        diffBadge.className = "lc-diff-badge " + (lvl.difficultyClass || "diff-starter");
+        diffBadge.textContent = lvl.difficulty || "Starter";
+
+        const pips = document.createElement("div");
+        pips.className = "lc-diff-pips";
+        pips.setAttribute("aria-label", "Difficulty " + (lvl.difficultyTier || 1) + " of 5");
+        for (let p = 1; p <= 5; p++) {
+          const pip = document.createElement("span");
+          pip.className = "lc-pip" + (p <= (lvl.difficultyTier || 1) ? " filled" : "");
+          pips.appendChild(pip);
+        }
+        diffRow.appendChild(diffBadge);
+        diffRow.appendChild(pips);
+
+        const desc = document.createElement("p");
+        desc.className = "lc-desc";
+        desc.textContent = lvl.description || "";
+
+        const meta = document.createElement("div");
+        meta.className = "lc-meta";
+
+        const swatches = document.createElement("div");
+        swatches.className = "lc-swatches";
+        lvl.availablePigments.forEach((pid) => {
+          const dot = document.createElement("span");
+          dot.className = "lc-dot";
+          dot.style.background = getPigmentById(pid).hex;
+          dot.title = getPigmentById(pid).name;
+          swatches.appendChild(dot);
+        });
+
+        const best = document.createElement("span");
+        best.className = "lc-best";
+        if (!unlocked) {
+          best.textContent = "Locked";
+        } else if (bestScore > 0) {
+          best.textContent = "Best: " + bestScore;
+        } else {
+          best.textContent = completed ? "Cleared" : "Ready";
+        }
+        meta.appendChild(swatches);
+        meta.appendChild(best);
+
+        const actionBtn = document.createElement("button");
+        actionBtn.type = "button";
+        actionBtn.className = "jungle-btn lc-action-btn " + (completed ? "btn-secondary" : (unlocked ? "btn-primary" : "btn-danger"));
+        if (unlocked) {
+          actionBtn.textContent = completed ? "↻ Replay Level" : "▶ Play Level";
+          actionBtn.addEventListener("click", (e) => {
+            e.stopPropagation();
+            this.audio.playClick();
+            this.startNewGame(lvl.id);
+          });
+        } else {
+          actionBtn.disabled = true;
+          actionBtn.textContent = "🔒 Clear Lv " + (lvl.id - 1);
+        }
+
+        const bodyWrap = document.createElement("div");
+        bodyWrap.appendChild(top);
+        bodyWrap.appendChild(title);
+        bodyWrap.appendChild(diffRow);
+        bodyWrap.appendChild(desc);
+
+        const bottomWrap = document.createElement("div");
+        bottomWrap.style.display = "flex";
+        bottomWrap.style.flexDirection = "column";
+        bottomWrap.style.gap = "8px";
+        bottomWrap.appendChild(meta);
+        bottomWrap.appendChild(actionBtn);
+
+        card.appendChild(bodyWrap);
+        card.appendChild(bottomWrap);
+        this.elLevelCardsGrid.appendChild(card);
+      });
+    }
+
     selectStartLevel(lvlNum) {
-      this.selectedStartLevel = clamp(lvlNum, 1, LEVELS.length);
-      this.currentLevelIndex = this.selectedStartLevel - 1;
+      const requested = clamp(lvlNum, 1, LEVELS.length);
+      const chosen = this.isLevelUnlocked(requested) ? requested : 1;
+      this.selectedStartLevel = chosen;
+      this.currentLevelIndex = chosen - 1;
       const lvlDef = LEVELS[this.currentLevelIndex];
 
       document.querySelectorAll("#level-pills .level-pill").forEach((btn) => {
-        btn.classList.toggle("active", Number(btn.dataset.level) === this.selectedStartLevel);
+        const num = Number(btn.dataset.level);
+        const unlocked = this.isLevelUnlocked(num);
+        const completed = this.isLevelCompleted(num);
+        btn.classList.toggle("active", unlocked && num === this.selectedStartLevel);
+        btn.classList.toggle("locked", !unlocked);
+        btn.classList.toggle("completed", completed);
+        btn.disabled = !unlocked;
+        btn.title = unlocked
+          ? ("Level " + num + (completed ? " (Completed - Click to Replay)" : " (Unlocked)"))
+          : ("Complete Level " + (num - 1) + " to unlock");
       });
       if (this.elLevelPreview) {
-        this.elLevelPreview.textContent = "Level " + lvlDef.id + ": " + lvlDef.name;
+        this.elLevelPreview.textContent = "Level " + lvlDef.id + ": " + lvlDef.name + " • " + (lvlDef.difficulty || "");
       }
       this.tachometer.setAllowedPigments(lvlDef.availablePigments);
       this.environment.configureLevel(lvlDef, this.viewWidth, this.viewHeight);
@@ -3726,6 +3954,8 @@
       };
 
       bindBtn("btn-play", () => this.startNewGame());
+      bindBtn("btn-levels", () => this.setState(GAME_STATES.LEVEL_SELECT));
+      bindBtn("btn-levels-back", () => this.setState(GAME_STATES.MENU));
       bindBtn("btn-instructions", () => this.setState(GAME_STATES.INSTRUCTIONS));
       bindBtn("btn-exit", () => this.handleExit());
 
@@ -3738,6 +3968,7 @@
       bindBtn("btn-quit-menu", () => this.setState(GAME_STATES.MENU));
 
       bindBtn("btn-play-again", () => this.startNewGame());
+      bindBtn("btn-go-levels", () => this.setState(GAME_STATES.LEVEL_SELECT));
       bindBtn("btn-go-menu", () => this.setState(GAME_STATES.MENU));
       bindBtn("btn-reenter", () => this.setState(GAME_STATES.MENU));
 
@@ -3747,8 +3978,10 @@
       document.querySelectorAll("#level-pills .level-pill").forEach((pill) => {
         pill.addEventListener("click", (e) => {
           e.stopPropagation();
+          const lvlNum = Number(pill.dataset.level) || 1;
+          if (!this.isLevelUnlocked(lvlNum)) return;
           this.audio.playClick();
-          this.selectStartLevel(Number(pill.dataset.level) || 1);
+          this.selectStartLevel(lvlNum);
         });
       });
 
@@ -4155,6 +4388,8 @@
       if (nextState === GAME_STATES.MENU) {
         this.elMenuBest.textContent = String(this.highScore);
         this.selectStartLevel(this.selectedStartLevel);
+      } else if (nextState === GAME_STATES.LEVEL_SELECT) {
+        this.renderLevelSelectScreen();
       }
     }
 
@@ -4214,7 +4449,16 @@
       this.updateLevel2Card();
     }
 
-    startNewGame() {
+    startNewGame(startLevelId) {
+      if (typeof startLevelId === "number") {
+        const clamped = clamp(startLevelId, 1, LEVELS.length);
+        if (this.isLevelUnlocked(clamped)) {
+          this.selectedStartLevel = clamped;
+        }
+      }
+      if (!this.isLevelUnlocked(this.selectedStartLevel)) {
+        this.selectedStartLevel = 1;
+      }
       this.score = 0;
       this.combo = 1;
       this.maxCombo = 1;
@@ -4269,6 +4513,7 @@
             this.highScore = this.score;
             this.saveHighScore(this.highScore);
           }
+          this.recordLevelCompletion(currentLvl.id, this.score);
           this.audio.playLevelUp();
           this.bugs.bugs = [];
           this.bugs.addPopup(this.viewWidth * 0.5, 110, "JUNGLE AWAKENED! +300", "#85ffba");
@@ -4288,6 +4533,7 @@
             this.highScore = this.score;
             this.saveHighScore(this.highScore);
           }
+          this.recordLevelCompletion(currentLvl.id, this.score);
 
           if (currentLvl.isFinalLevel) {
             this.startVictorySequence(bonus);
@@ -4307,6 +4553,7 @@
 
       const net = this.environment.getNetworkSummary();
       if (net.allSynced && this.levelCatches >= currentLvl.targetCatches) {
+        this.recordLevelCompletion(currentLvl.id, this.score);
         if (this.currentLevelIndex + 1 < LEVELS.length) {
           this.audio.playLevelUp();
           this.bugs.bugs = [];
