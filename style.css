@@ -84,19 +84,31 @@ body {
   top: 0;
   left: 0;
   right: 0;
-  padding: clamp(10px, 2vw, 20px) clamp(12px, 2.5vw, 28px);
+  padding: clamp(6px, 1.2vw, 12px) clamp(10px, 2vw, 22px);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  pointer-events: none;
+  z-index: 10;
+}
+
+.hud-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  pointer-events: none;
-  z-index: 10;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.hud-row-telemetry {
+  justify-content: center;
+  gap: 7px;
 }
 
 .hud-group {
   display: flex;
   align-items: center;
-  gap: clamp(8px, 1.2vw, 14px);
+  gap: clamp(6px, 0.9vw, 10px);
   flex-wrap: wrap;
 }
 
@@ -104,28 +116,149 @@ body {
   pointer-events: auto;
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 7px 14px;
+  gap: 7px;
+  padding: 5px 11px;
   border-radius: var(--radius-pill);
-  background: rgba(5, 28, 21, 0.74);
-  border: 1px solid rgba(114, 255, 200, 0.25);
+  background: rgba(5, 28, 21, 0.8);
+  border: 1px solid rgba(114, 255, 200, 0.28);
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
+  box-shadow: 0 5px 16px rgba(0, 0, 0, 0.36);
+}
+
+.hud-row-telemetry .hud-pill {
+  padding: 4px 10px;
 }
 
 .hud-label {
-  font-size: clamp(0.65rem, 1vw, 0.75rem);
+  font-size: clamp(0.6rem, 0.9vw, 0.7rem);
   font-weight: 800;
   letter-spacing: 0.08em;
   color: var(--text-muted);
+  white-space: nowrap;
 }
 
 .hud-value {
-  font-size: clamp(0.95rem, 1.6vw, 1.25rem);
+  font-size: clamp(0.88rem, 1.4vw, 1.12rem);
   font-weight: 900;
   color: var(--text-main);
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.hud-subval {
+  font-size: clamp(0.68rem, 1vw, 0.78rem);
+  font-weight: 900;
+  color: var(--text-main);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.hud-divider {
+  width: 1px;
+  height: 14px;
+  background: rgba(255, 255, 255, 0.18);
+}
+
+.timer-pill.warn {
+  border-color: var(--amber);
+  box-shadow: 0 0 14px rgba(255, 190, 46, 0.45);
+}
+
+.timer-pill.warn .hud-value {
+  color: #ffe58f;
+}
+
+.timer-pill.critical {
+  border-color: #ff4d5a;
+  background: rgba(78, 12, 22, 0.88);
+  box-shadow: 0 0 18px rgba(255, 77, 90, 0.72);
+  animation: redlinePulse 0.65s ease-in-out infinite alternate;
+}
+
+.timer-pill.critical .hud-value {
+  color: #ff9ba3;
+}
+
+.progress-track {
+  width: clamp(58px, 6.5vw, 84px);
+}
+
+.progress-bar-fill {
+  width: 0%;
+  height: 100%;
+  border-radius: var(--radius-pill);
+  background: linear-gradient(90deg, #22f07d, #ffd93d);
+  transition: width 0.12s linear;
+}
+
+.hud-pigment-dot {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  border: 2px solid #fff;
+  box-shadow: 0 0 8px currentColor;
+  flex-shrink: 0;
+}
+
+.sentry-bar-fill {
+  width: 0%;
+  height: 100%;
+  border-radius: var(--radius-pill);
+  background: linear-gradient(90deg, #22f07d, #ffd93d, #ff4d5a);
+  transition: width 0.12s ease-out;
+}
+
+.sentry-meter-pill.warn,
+.predator-meter-pill.warn {
+  border-color: #ffd93d;
+  box-shadow: 0 0 14px rgba(255, 217, 61, 0.42);
+}
+
+.sentry-meter-pill.danger,
+.predator-meter-pill.danger {
+  border-color: #ff4d5a;
+  background: rgba(74, 14, 24, 0.88);
+  box-shadow: 0 0 18px rgba(255, 77, 90, 0.68);
+}
+
+.adj-hud-pill.low {
+  border-color: #ff4d5a;
+  box-shadow: 0 0 16px rgba(255, 77, 90, 0.58);
+}
+
+.adj-hud-pill.low .hud-subval {
+  color: #ff9ba3;
+}
+
+.pause-hud-btn {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: clamp(32px, 4vw, 38px);
+  padding: 0 12px;
+  border-radius: var(--radius-pill);
+  border: 1.5px solid rgba(114, 255, 200, 0.42);
+  background: rgba(6, 36, 27, 0.88);
+  color: var(--text-main);
+  font-family: inherit;
+  font-size: 0.74rem;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  cursor: pointer;
+  box-shadow: 0 5px 16px rgba(0, 0, 0, 0.35);
+  transition: transform 0.14s ease, border-color 0.2s ease, background 0.2s ease;
+}
+
+.pause-hud-btn:hover {
+  transform: translateY(-2px);
+  border-color: var(--cyan);
+  background: rgba(12, 58, 44, 0.94);
+}
+
+.pause-hud-btn:active {
+  transform: scale(0.95);
 }
 
 .combo-pill.hot {
@@ -209,6 +342,31 @@ body {
   animation: redlinePulse 0.75s ease-in-out infinite alternate;
 }
 
+.redline-alert-pill.safe {
+  border-color: rgba(34, 240, 125, 0.52);
+  background: rgba(5, 34, 24, 0.82);
+  animation: none;
+}
+
+.redline-alert-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #ffd93d;
+  box-shadow: 0 0 8px #ffd93d;
+  flex-shrink: 0;
+}
+
+.redline-alert-pill.safe .redline-alert-dot {
+  background: #22f07d;
+  box-shadow: 0 0 8px #22f07d;
+}
+
+.redline-alert-pill.critical .redline-alert-dot {
+  background: #ff4d5a;
+  box-shadow: 0 0 10px #ff4d5a;
+}
+
 .redline-alert-pill.critical {
   border-color: #ff4d5a;
   background: rgba(88, 12, 24, 0.94);
@@ -216,13 +374,180 @@ body {
 }
 
 .redline-alert-text {
-  font-size: 0.78rem;
+  font-size: 0.76rem;
   font-weight: 900;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.07em;
   color: #ffe58f;
+  white-space: nowrap;
+}
+
+.redline-alert-pill.safe .redline-alert-text {
+  color: #85ffba;
 }
 
 .redline-alert-pill.critical .redline-alert-text {
+  color: #ff9ba3;
+}
+
+/* ==========================================================================
+   Bottom-Center Animated Circular Tachometer Gauges Dock
+   ========================================================================== */
+
+.hud-tachometers-dock {
+  position: absolute;
+  bottom: clamp(8px, 1.5vh, 14px);
+  left: clamp(210px, 19vw, 245px);
+  right: clamp(320px, 34vw, 450px);
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+  z-index: 10;
+}
+
+.hud-flywheel-gauges {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.fw-gauge-card {
+  pointer-events: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  width: 82px;
+  padding: 6px 6px 5px;
+  border-radius: 14px;
+  background: rgba(4, 24, 18, 0.84);
+  border: 1.5px solid rgba(114, 255, 200, 0.28);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.42);
+  transition: border-color 0.16s ease, box-shadow 0.16s ease, transform 0.16s ease;
+}
+
+.fw-gauge-card.synced {
+  border-color: rgba(34, 240, 125, 0.65);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.42), 0 0 12px rgba(34, 240, 125, 0.24);
+}
+
+.fw-gauge-card.warn {
+  border-color: #ffd93d;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.42), 0 0 14px rgba(255, 217, 61, 0.45);
+}
+
+.fw-gauge-card.critical {
+  border-color: #ff4d5a;
+  background: rgba(68, 10, 20, 0.9);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45), 0 0 18px rgba(255, 77, 90, 0.65);
+  animation: redlinePulse 0.55s ease-in-out infinite alternate;
+}
+
+.fw-gauge-hdr {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.6rem;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  color: var(--text-muted);
+  padding: 0 2px;
+}
+
+.fw-gauge-colors {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.fw-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.55);
+}
+
+.fw-gauge-svg-wrap {
+  position: relative;
+  width: 62px;
+  height: 50px;
+  display: grid;
+  place-items: center;
+}
+
+.fw-gauge-svg {
+  width: 62px;
+  height: 50px;
+  overflow: visible;
+}
+
+.fw-gauge-bg {
+  fill: none;
+  stroke: rgba(255, 255, 255, 0.12);
+  stroke-width: 5.5;
+  stroke-linecap: round;
+}
+
+.fw-gauge-redzone {
+  fill: none;
+  stroke: rgba(255, 77, 90, 0.42);
+  stroke-width: 5.5;
+  stroke-linecap: round;
+}
+
+.fw-gauge-arc {
+  fill: none;
+  stroke: #22f07d;
+  stroke-width: 5.5;
+  stroke-linecap: round;
+  transition: stroke 0.15s ease;
+}
+
+.fw-gauge-needle {
+  stroke: #ffffff;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  transform-origin: 31px 28px;
+  transition: transform 0.08s linear;
+}
+
+.fw-gauge-hub {
+  fill: #ffd93d;
+  stroke: #041812;
+  stroke-width: 1.5;
+}
+
+.fw-gauge-rpm {
+  position: absolute;
+  bottom: -1px;
+  font-size: 0.68rem;
+  font-weight: 900;
+  color: var(--text-main);
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.9);
+}
+
+.fw-gauge-status {
+  font-size: 0.56rem;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  padding: 1px 6px;
+  border-radius: var(--radius-pill);
+  background: rgba(255, 255, 255, 0.08);
+  color: #85ffba;
+}
+
+.fw-gauge-card.warn .fw-gauge-status {
+  background: rgba(255, 217, 61, 0.2);
+  color: #ffe58f;
+}
+
+.fw-gauge-card.critical .fw-gauge-status {
+  background: rgba(255, 77, 90, 0.28);
   color: #ff9ba3;
 }
 
@@ -233,7 +558,7 @@ body {
 
 .level-banner {
   position: absolute;
-  top: 78px;
+  top: clamp(90px, 13vh, 108px);
   left: 50%;
   transform: translateX(-50%);
   display: flex;
@@ -266,8 +591,8 @@ body {
 /* Guided Starter Tutorial Card (Level 1) */
 .guided-tutorial-card {
   position: absolute;
-  top: clamp(68px, 10vh, 84px);
-  left: clamp(12px, 2vw, 26px);
+  top: clamp(92px, 14vh, 114px);
+  left: clamp(12px, 2vw, 24px);
   width: min(305px, calc(100vw - 24px));
   padding: 12px 14px;
   border-radius: 16px;
@@ -1275,12 +1600,29 @@ kbd {
    Mobile & Small Screen Adjustments
    ========================================================================== */
 
+@media (max-width: 1024px) {
+  .hud-tachometers-dock {
+    left: 12px;
+    right: 12px;
+    bottom: 92px;
+  }
+
+  .fw-gauge-card {
+    width: 72px;
+    padding: 5px 4px;
+  }
+}
+
 @media (max-width: 680px) {
   .instructions-grid {
     grid-template-columns: 1fr;
   }
 
-  .hud-center {
+  .hud-row-telemetry {
+    justify-content: flex-start;
+  }
+
+  .pause-btn-label {
     display: none;
   }
 

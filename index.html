@@ -12,65 +12,121 @@
     <main class="game-stage" id="game-stage" aria-label="G0953 Chameleon Tachometer Game Stage">
       <canvas id="game-canvas" width="1280" height="720"></canvas>
 
-      <!-- In-Game HUD Overlay -->
+      <!-- In-Game HUD Overlay (Unified across all 5 levels) -->
       <header id="hud-overlay" class="hud-overlay hidden" aria-live="polite">
-        <div class="hud-group hud-left">
-          <div class="hud-pill score-pill">
-            <span class="hud-label">SCORE</span>
-            <span id="hud-score" class="hud-value">0</span>
-          </div>
-          <div class="hud-pill combo-pill" id="hud-combo-pill">
-            <span class="hud-label">COMBO</span>
-            <span id="hud-combo" class="hud-value">x1</span>
-          </div>
-          <div class="hud-pill fever-pill" id="hud-fever-pill">
-            <span class="hud-label">PRISM</span>
-            <div class="fever-bar-track" aria-hidden="true">
-              <div id="hud-fever-bar" class="fever-bar-fill"></div>
+        <!-- Row 1: Level, Countdown, Score & Progress, Redline Status, Lives & Pause -->
+        <div class="hud-row hud-row-primary">
+          <div class="hud-group hud-left">
+            <div class="hud-pill wave-pill" title="Current Stage">
+              <span class="hud-label" id="hud-level-name">JUNGLE AWAKENING</span>
+              <span id="hud-wave" class="hud-value">LVL 1/5</span>
             </div>
+
+            <div class="hud-pill timer-pill" id="hud-timer-pill" title="Stage Countdown Timer">
+              <span class="hud-label">TIME</span>
+              <span id="hud-timer" class="hud-value">18.0s</span>
+            </div>
+
+            <div class="hud-pill score-pill">
+              <span class="hud-label">SCORE</span>
+              <span id="hud-score" class="hud-value">0</span>
+            </div>
+
+            <div class="hud-pill combo-pill" id="hud-combo-pill">
+              <span class="hud-label">COMBO</span>
+              <span id="hud-combo" class="hud-value">x1</span>
+            </div>
+
+            <div class="hud-pill progress-pill" id="hud-progress-pill" title="Stage Stability Progress & Synced Networks">
+              <span class="hud-label">PROGRESS</span>
+              <div class="fever-bar-track progress-track" aria-hidden="true">
+                <div id="hud-progress-bar" class="progress-bar-fill"></div>
+              </div>
+              <span id="hud-progress-text" class="hud-subval">0.0 / 18.0s</span>
+            </div>
+          </div>
+
+          <div class="hud-group hud-right">
+            <div class="hud-pill redline-alert-pill safe" id="hud-redline-alert" role="status">
+              <span class="redline-alert-dot" aria-hidden="true"></span>
+              <span class="redline-alert-text" id="hud-redline-text">SAFE • 1,200 RPM</span>
+            </div>
+
+            <div class="hud-pill lives-pill" aria-label="Canopy Leaves Remaining">
+              <span class="hud-label">LEAVES</span>
+              <div id="hud-lives" class="lives-icons"></div>
+            </div>
+
+            <button id="btn-mute" class="icon-btn" type="button" title="Toggle Sound (M)" aria-label="Toggle Sound">
+              <span id="mute-icon">🔊</span>
+            </button>
+            <button id="btn-pause" class="pause-hud-btn" type="button" title="Pause Game (P / Esc)" aria-label="Pause Game">
+              <span aria-hidden="true">❚❚</span>
+              <span class="pause-btn-label">PAUSE</span>
+            </button>
           </div>
         </div>
 
-        <div class="hud-group hud-center">
-          <div class="hud-pill wave-pill">
-            <span class="hud-label" id="hud-level-name">JUNGLE AWAKENING</span>
-            <span id="hud-wave" class="hud-value">LVL 1/5</span>
-          </div>
-          <div class="hud-pill network-pill" id="hud-network-pill" title="Flywheel Network Pigment Combinations">
-            <span class="hud-label">NETWORK</span>
-            <span id="hud-network-sync" class="hud-value">0/2</span>
+        <!-- Row 2: Active Pigment, Sentry Alert, Predator Detection, Instability, Adjustments -->
+        <div class="hud-row hud-row-telemetry">
+          <div class="hud-pill pigment-hud-pill" id="hud-pigment-pill" title="Active Pigment & Flywheel Targets">
+            <span class="hud-label">PIGMENT</span>
+            <span id="hud-pigment-dot" class="hud-pigment-dot" style="background:#22f07d"></span>
+            <span id="hud-pigment-name" class="hud-subval">GREEN</span>
+            <span class="hud-divider" aria-hidden="true"></span>
+            <span class="hud-label">SYNC</span>
+            <span id="hud-network-sync" class="hud-subval">0/1</span>
             <div id="hud-combo-display" class="combo-dots" aria-label="Flywheel color match status"></div>
           </div>
+
+          <div class="hud-pill sentry-meter-pill" id="hud-sentry-pill" title="Walkway Sentry Alert Meter">
+            <span class="hud-label">SENTRY ALERT</span>
+            <div class="fever-bar-track" aria-hidden="true">
+              <div id="hud-sentry-bar" class="sentry-bar-fill"></div>
+            </div>
+            <span id="hud-sentry-val" class="hud-subval">0% QUIET</span>
+          </div>
+
+          <div class="hud-pill predator-meter-pill" id="hud-predator-pill" title="Predator Eye Detection Meter">
+            <span class="hud-label">PREDATOR</span>
+            <div class="fever-bar-track" aria-hidden="true">
+              <div id="hud-predator-bar" class="detect-bar-fill"></div>
+            </div>
+            <span id="hud-predator-val" class="hud-subval">0% DORMANT</span>
+          </div>
+
           <div class="hud-pill instability-pill" id="hud-instability-pill" title="Mechanical Instability">
             <span class="hud-label">INSTABILITY</span>
             <div class="fever-bar-track" aria-hidden="true">
               <div id="hud-instability-bar" class="instability-bar-fill"></div>
             </div>
           </div>
-          <div class="hud-pill noise-pill" id="hud-noise-pill">
+
+          <div class="hud-pill noise-pill" id="hud-noise-pill" title="Sound Level">
             <span class="hud-label">NOISE</span>
             <div class="fever-bar-track" aria-hidden="true">
               <div id="hud-noise-bar" class="noise-bar-fill"></div>
             </div>
           </div>
-          <div class="hud-pill redline-alert-pill hidden" id="hud-redline-alert" role="status">
-            <span class="redline-alert-text" id="hud-redline-text">⚠ REDLINE</span>
-          </div>
-        </div>
 
-        <div class="hud-group hud-right">
-          <div class="hud-pill lives-pill" aria-label="Canopy Leaves Remaining">
-            <span class="hud-label">LEAVES</span>
-            <div id="hud-lives" class="lives-icons"></div>
+          <div class="hud-pill fever-pill" id="hud-fever-pill" title="Prism Fever Meter">
+            <span class="hud-label">PRISM</span>
+            <div class="fever-bar-track" aria-hidden="true">
+              <div id="hud-fever-bar" class="fever-bar-fill"></div>
+            </div>
           </div>
-          <button id="btn-mute" class="icon-btn" type="button" title="Toggle Sound (M)" aria-label="Toggle Sound">
-            <span id="mute-icon">🔊</span>
-          </button>
-          <button id="btn-pause" class="icon-btn" type="button" title="Pause Game (P / Esc)" aria-label="Pause Game">
-            <span>❚❚</span>
-          </button>
+
+          <div class="hud-pill adj-hud-pill" id="hud-adj-pill" title="Remaining Pigment Adjustments">
+            <span class="hud-label">ADJ</span>
+            <span id="hud-adj-val" class="hud-subval">∞</span>
+          </div>
         </div>
       </header>
+
+      <!-- Bottom-Center Animated Circular Tachometer Gauges Dock -->
+      <section id="hud-tachometers-dock" class="hud-tachometers-dock hidden" aria-label="Flywheel Tachometer Gauges">
+        <div id="hud-flywheel-gauges" class="hud-flywheel-gauges"></div>
+      </section>
 
       <!-- Level Transition Banner -->
       <div id="level-banner" class="level-banner hidden" aria-live="polite">

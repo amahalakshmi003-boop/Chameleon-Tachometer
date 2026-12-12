@@ -3576,8 +3576,23 @@
       this.elFeverPill = document.getElementById("hud-fever-pill");
       this.elWave = document.getElementById("hud-wave");
       this.elLevelName = document.getElementById("hud-level-name");
+      this.elTimerPill = document.getElementById("hud-timer-pill");
+      this.elTimer = document.getElementById("hud-timer");
+      this.elProgressPill = document.getElementById("hud-progress-pill");
+      this.elProgressBar = document.getElementById("hud-progress-bar");
+      this.elProgressText = document.getElementById("hud-progress-text");
+      this.elPigmentDot = document.getElementById("hud-pigment-dot");
+      this.elPigmentName = document.getElementById("hud-pigment-name");
       this.elNetworkSync = document.getElementById("hud-network-sync");
       this.elComboDisplay = document.getElementById("hud-combo-display");
+      this.elSentryPill = document.getElementById("hud-sentry-pill");
+      this.elSentryBar = document.getElementById("hud-sentry-bar");
+      this.elSentryVal = document.getElementById("hud-sentry-val");
+      this.elPredatorPill = document.getElementById("hud-predator-pill");
+      this.elPredatorBar = document.getElementById("hud-predator-bar");
+      this.elPredatorVal = document.getElementById("hud-predator-val");
+      this.elAdjPill = document.getElementById("hud-adj-pill");
+      this.elAdjVal = document.getElementById("hud-adj-val");
       this.elInstabilityBar = document.getElementById("hud-instability-bar");
       this.elInstabilityPill = document.getElementById("hud-instability-pill");
       this.elNoiseBar = document.getElementById("hud-noise-bar");
@@ -3585,6 +3600,9 @@
       this.elRedlineAlert = document.getElementById("hud-redline-alert");
       this.elRedlineText = document.getElementById("hud-redline-text");
       this.elLives = document.getElementById("hud-lives");
+      this.hudTachometersDock = document.getElementById("hud-tachometers-dock");
+      this.elFlywheelGauges = document.getElementById("hud-flywheel-gauges");
+      this.hudGaugeItems = [];
       this.elMenuBest = document.getElementById("menu-highscore");
       this.elMuteIcon = document.getElementById("mute-icon");
       this.elMenuSoundState = document.getElementById("menu-sound-state");
@@ -4368,6 +4386,9 @@
 
       const showHud = nextState === GAME_STATES.PLAYING || nextState === GAME_STATES.PAUSED;
       this.hudOverlay.classList.toggle("hidden", !showHud);
+      if (this.hudTachometersDock) {
+        this.hudTachometersDock.classList.toggle("hidden", !showHud);
+      }
       this.playControls.classList.toggle("hidden", nextState !== GAME_STATES.PLAYING);
 
       if (nextState !== GAME_STATES.PLAYING) {
@@ -4443,10 +4464,130 @@
         this.environment.walkwayRight
       );
       this.chameleon.resetPosition(this.viewWidth, this.environment.walkwayY);
+      this.buildHudTachometerGauges();
       this.showLevelBanner(lvl);
       this.updateHUD();
       this.updateTutorialCard();
       this.updateLevel2Card();
+    }
+
+    buildHudTachometerGauges() {
+      if (!this.elFlywheelGauges) return;
+      this.elFlywheelGauges.innerHTML = "";
+      this.hudGaugeItems = [];
+
+      const svgNS = "http://www.w3.org/2000/svg";
+      const radius = 22;
+      const circumference = 2 * Math.PI * radius;
+      const sweepLen = circumference * 0.75; // 270 degree gauge arc
+
+      this.environment.flywheels.forEach((fw, idx) => {
+        const card = document.createElement("div");
+        card.className = "fw-gauge-card";
+
+        const hdr = document.createElement("div");
+        hdr.className = "fw-gauge-hdr";
+
+        const label = document.createElement("span");
+        label.textContent = "FW " + (idx + 1);
+
+        const colors = document.createElement("div");
+        colors.className = "fw-gauge-colors";
+        colors.title = "Vine Color → Target Color";
+
+        const vineDot = document.createElement("span");
+        vineDot.className = "fw-dot";
+        const targetDot = document.createElement("span");
+        targetDot.className = "fw-dot";
+        targetDot.style.background = fw.targetSpec.hex;
+        targetDot.style.boxShadow = "0 0 6px " + fw.targetSpec.hex;
+
+        colors.appendChild(vineDot);
+        colors.appendChild(targetDot);
+        hdr.appendChild(label);
+        hdr.appendChild(colors);
+
+        const svgWrap = document.createElement("div");
+        svgWrap.className = "fw-gauge-svg-wrap";
+
+        const svg = document.createElementNS(svgNS, "svg");
+        svg.setAttribute("viewBox", "0 0 62 50");
+        svg.setAttribute("class", "fw-gauge-svg");
+        svg.setAttribute("aria-hidden", "true");
+
+        const bgCircle = document.createElementNS(svgNS, "circle");
+        bgCircle.setAttribute("cx", "31");
+        bgCircle.setAttribute("cy", "28");
+        bgCircle.setAttribute("r", String(radius));
+        bgCircle.setAttribute("class", "fw-gauge-bg");
+        bgCircle.setAttribute("stroke-dasharray", sweepLen.toFixed(2) + " " + circumference.toFixed(2));
+        bgCircle.setAttribute("transform", "rotate(135 31 28)");
+
+        const redFrac = clamp(1 - fw.redlineRpm / CONFIG.MAX_RPM, 0.05, 0.35);
+        const redLen = sweepLen * redFrac;
+        const redStartDeg = 135 + 270 * (1 - redFrac);
+        const redCircle = document.createElementNS(svgNS, "circle");
+        redCircle.setAttribute("cx", "31");
+        redCircle.setAttribute("cy", "28");
+        redCircle.setAttribute("r", String(radius));
+        redCircle.setAttribute("class", "fw-gauge-redzone");
+        redCircle.setAttribute("stroke-dasharray", redLen.toFixed(2) + " " + circumference.toFixed(2));
+        redCircle.setAttribute("transform", "rotate(" + redStartDeg.toFixed(1) + " 31 28)");
+
+        const arcCircle = document.createElementNS(svgNS, "circle");
+        arcCircle.setAttribute("cx", "31");
+        arcCircle.setAttribute("cy", "28");
+        arcCircle.setAttribute("r", String(radius));
+        arcCircle.setAttribute("class", "fw-gauge-arc");
+        arcCircle.setAttribute("stroke-dasharray", "0 " + circumference.toFixed(2));
+        arcCircle.setAttribute("transform", "rotate(135 31 28)");
+
+        const needle = document.createElementNS(svgNS, "line");
+        needle.setAttribute("x1", "31");
+        needle.setAttribute("y1", "28");
+        needle.setAttribute("x2", "31");
+        needle.setAttribute("y2", "9");
+        needle.setAttribute("class", "fw-gauge-needle");
+
+        const hub = document.createElementNS(svgNS, "circle");
+        hub.setAttribute("cx", "31");
+        hub.setAttribute("cy", "28");
+        hub.setAttribute("r", "3.2");
+        hub.setAttribute("class", "fw-gauge-hub");
+
+        svg.appendChild(bgCircle);
+        svg.appendChild(redCircle);
+        svg.appendChild(arcCircle);
+        svg.appendChild(needle);
+        svg.appendChild(hub);
+
+        const rpmText = document.createElement("span");
+        rpmText.className = "fw-gauge-rpm";
+        rpmText.textContent = "0";
+
+        svgWrap.appendChild(svg);
+        svgWrap.appendChild(rpmText);
+
+        const statusBadge = document.createElement("span");
+        statusBadge.className = "fw-gauge-status";
+        statusBadge.textContent = "SAFE";
+
+        card.appendChild(hdr);
+        card.appendChild(svgWrap);
+        card.appendChild(statusBadge);
+        this.elFlywheelGauges.appendChild(card);
+
+        this.hudGaugeItems.push({
+          card,
+          vineDot,
+          arcCircle,
+          needle,
+          rpmText,
+          statusBadge,
+          circumference,
+          sweepLen
+        });
+      });
     }
 
     startNewGame(startLevelId) {
@@ -4791,144 +4932,49 @@
 
     updateLevel2Card() {
       if (!this.level2Card) return;
-      const lvl = LEVELS[this.currentLevelIndex];
-      const visible = this.state === GAME_STATES.PLAYING && Boolean(
-        lvl.isTwinChallenge || lvl.isWatchersLevel || lvl.isSilentLevel || lvl.isFinalLevel
-      );
-      this.level2Card.classList.toggle("hidden", !visible);
-      if (!visible) return;
-
-      this.elL2Countdown.textContent = Math.max(0, this.level2Countdown).toFixed(1) + "s";
-      this.elL2HoldText.textContent = this.level2StableHold.toFixed(1) + " / " + lvl.requiredStableTime.toFixed(1) + "s";
-      this.elL2HoldBar.style.width = Math.round(clamp(this.level2StableHold / lvl.requiredStableTime, 0, 1) * 100) + "%";
-
-      this.elL2SentryState.classList.remove("sentry-calm", "sentry-warn", "sentry-danger");
-      if (this.elL4MetersBox) {
-        this.elL4MetersBox.classList.toggle("hidden", !(lvl.isSilentLevel || lvl.isFinalLevel));
-      }
-
-      if (lvl.isFinalLevel) {
-        this.elL2Badge.textContent = "FINAL • PREDATOR'S REDLINE";
-        this.elL2Title.textContent = "5 Networks • Total Canopy Test";
-        this.elL2HoldLabel.textContent = "All 5 Stable";
-        this.elL2ThreatLabel.textContent = "Multi-Threat";
-
-        const warn = this.environment.getFlywheelWarningState();
-        const ws = this.environment.getWatcherStatusSummary();
-        let peakAlert = 0;
-        for (let i = 0; i < this.environment.sentries.length; i++) {
-          if (this.environment.sentries[i].alert > peakAlert) peakAlert = this.environment.sentries[i].alert;
-        }
-
-        const alerts = [];
-        if (warn.redlineCount > 0) alerts.push(warn.redlineCount + " REDLINE");
-        if (ws.observing && !this.environment.inCamoZone) alerts.push("WATCHER LOCK");
-        else if (ws.warning) alerts.push("EYE AIMING");
-        if (peakAlert >= 0.72) alerts.push("SENTRY WAKING");
-        else if (peakAlert >= 0.4) alerts.push("NOISE HIGH");
-        if (this.adjustmentsLeft <= 5) alerts.push(this.adjustmentsLeft + " ADJ LEFT");
-
-        if (alerts.length > 0) {
-          this.elL2SentryState.textContent = alerts.slice(0, 2).join(" • ");
-          const hasCritical = warn.redlineCount > 0 || (ws.observing && !this.environment.inCamoZone) || peakAlert >= 0.72;
-          this.elL2SentryState.classList.add(hasCritical ? "sentry-danger" : "sentry-warn");
-        } else {
-          this.elL2SentryState.textContent = this.environment.inCamoZone ? "CAMO STEALTH" : "HOLD STEADY";
-          this.elL2SentryState.classList.add("sentry-calm");
-        }
-
-        this.elL2Tip.textContent = "Counter RPM waves across all 5 vines while hiding from fast Watchers & 3 Sentries!";
-
-        const soundPct = Math.round(clamp(Math.max(peakAlert, this.lastNoiseLevel), 0, 1) * 100);
-        const detectPct = Math.round(clamp(this.environment.watcherExposure, 0, 1) * 100);
-        if (this.elL4SoundText) this.elL4SoundText.textContent = soundPct + "%";
-        if (this.elL4SoundBar) this.elL4SoundBar.style.width = soundPct + "%";
-        if (this.elL4DetectText) this.elL4DetectText.textContent = detectPct + "%";
-        if (this.elL4DetectBar) this.elL4DetectBar.style.width = detectPct + "%";
-        if (this.elL4AdjText) {
-          this.elL4AdjText.textContent = String(this.adjustmentsLeft);
-          this.elL4AdjText.classList.toggle("low", this.adjustmentsLeft <= 5);
-        }
-      } else if (lvl.isSilentLevel) {
-        this.elL2Badge.textContent = "SILENT JUNGLE";
-        this.elL2Title.textContent = "4 Networks • Stealth & Timing";
-        this.elL2HoldLabel.textContent = "All 4 Stable";
-        this.elL2ThreatLabel.textContent = "Camo Status";
-        this.elL2Tip.textContent = "Use temporary Camo Zones to hide from Watchers & muffle noise!";
-
-        if (this.environment.inCamoZone) {
-          this.elL2SentryState.textContent = "HIDDEN (MUFFLED)";
-          this.elL2SentryState.classList.add("sentry-calm");
-        } else {
-          const ws = this.environment.getWatcherStatusSummary();
-          this.elL2SentryState.textContent = ws.observing ? "EXPOSED!" : (ws.warning ? "AIMING!" : "VISIBLE");
-          this.elL2SentryState.classList.add(ws.observing ? "sentry-danger" : (ws.warning ? "sentry-warn" : "sentry-calm"));
-        }
-
-        let peakAlert = 0;
-        for (let i = 0; i < this.environment.sentries.length; i++) {
-          if (this.environment.sentries[i].alert > peakAlert) peakAlert = this.environment.sentries[i].alert;
-        }
-        const soundPct = Math.round(clamp(Math.max(peakAlert, this.lastNoiseLevel), 0, 1) * 100);
-        const detectPct = Math.round(clamp(this.environment.watcherExposure, 0, 1) * 100);
-        if (this.elL4SoundText) this.elL4SoundText.textContent = soundPct + "%";
-        if (this.elL4SoundBar) this.elL4SoundBar.style.width = soundPct + "%";
-        if (this.elL4DetectText) this.elL4DetectText.textContent = detectPct + "%";
-        if (this.elL4DetectBar) this.elL4DetectBar.style.width = detectPct + "%";
-        if (this.elL4AdjText) {
-          this.elL4AdjText.textContent = String(this.adjustmentsLeft);
-          this.elL4AdjText.classList.toggle("low", this.adjustmentsLeft <= 4);
-        }
-      } else if (lvl.isWatchersLevel) {
-        this.elL2Badge.textContent = "CAMOUFLAGE WATCHERS";
-        this.elL2Title.textContent = "Regulate 3 Coupled Flywheels";
-        this.elL2HoldLabel.textContent = "All 3 Stable";
-        this.elL2ThreatLabel.textContent = "Watcher Eyes";
-        this.elL2Tip.textContent = "Move out of amber warning sections before crimson predator scans lock on!";
-
-        const ws = this.environment.getWatcherStatusSummary();
-        if (ws.exposure > 0.05 || ws.observing) {
-          this.elL2SentryState.textContent = ws.exposure > 0.1
-            ? "SPOTTED " + Math.round(ws.exposure * 100) + "%!"
-            : "SCAN: " + ws.observing;
-          this.elL2SentryState.classList.add("sentry-danger");
-        } else if (ws.warning) {
-          this.elL2SentryState.textContent = "AIMING: " + ws.warning;
-          this.elL2SentryState.classList.add("sentry-warn");
-        } else {
-          this.elL2SentryState.textContent = "DORMANT";
-          this.elL2SentryState.classList.add("sentry-calm");
-        }
-      } else {
-        this.elL2Badge.textContent = "TWIN VINE CHALLENGE";
-        this.elL2Title.textContent = "Stabilize Coupled Flywheels";
-        this.elL2HoldLabel.textContent = "Both Flywheels Stable";
-        this.elL2ThreatLabel.textContent = "Walkway Sentry";
-        this.elL2Tip.textContent = "Keep both below Redline & pace adjustments so noise won't wake the sentry!";
-
-        const s = this.environment.sentries[0];
-        const alertVal = s ? s.alert : 0;
-        if (alertVal >= 0.72) {
-          this.elL2SentryState.textContent = "WAKING! (" + Math.round(alertVal * 100) + "%)";
-          this.elL2SentryState.classList.add("sentry-danger");
-        } else if (alertVal >= 0.35) {
-          this.elL2SentryState.textContent = "LISTENING (" + Math.round(alertVal * 100) + "%)";
-          this.elL2SentryState.classList.add("sentry-warn");
-        } else {
-          this.elL2SentryState.textContent = "QUIET (" + Math.round(alertVal * 100) + "%)";
-          this.elL2SentryState.classList.add("sentry-calm");
-        }
-      }
+      // Unified top HUD telemetry + bottom circular gauges cover Levels 1–5 consistently
+      this.level2Card.classList.add("hidden");
     }
 
     updateHUD(noiseLevel) {
       const lvl = LEVELS[this.currentLevelIndex];
       const net = this.environment.getNetworkSummary();
+      const activeZone = this.tachometer.getActiveZone();
+
+      // 1. Score, Combo, Current Level
       this.elScore.textContent = String(this.score);
       this.elCombo.textContent = "x" + this.combo;
       this.elComboPill.classList.toggle("hot", this.combo >= 4);
       this.elLevelName.textContent = lvl.shortName;
       this.elWave.textContent = "LVL " + lvl.id + "/5";
+
+      // 2. Countdown Timer (consistent across all 5 levels)
+      const remainingSec = lvl.isStarter
+        ? Math.max(0, lvl.targetDuration - this.level1SafeTimer)
+        : (typeof lvl.timeLimit === "number" ? Math.max(0, this.level2Countdown) : 0);
+      if (this.elTimer && this.elTimerPill) {
+        this.elTimer.textContent = remainingSec.toFixed(1) + "s";
+        const hasTimePressure = !lvl.isStarter;
+        this.elTimerPill.classList.toggle("critical", hasTimePressure && remainingSec <= 5);
+        this.elTimerPill.classList.toggle("warn", hasTimePressure && remainingSec > 5 && remainingSec <= 10);
+      }
+
+      // 3. Stage Stability Progress (consistent across all 5 levels)
+      if (this.elProgressBar && this.elProgressText) {
+        const curHold = lvl.isStarter ? this.level1SafeTimer : this.level2StableHold;
+        const reqHold = lvl.isStarter ? lvl.targetDuration : (lvl.requiredStableTime || 8);
+        const pct = clamp(curHold / Math.max(0.1, reqHold), 0, 1) * 100;
+        this.elProgressBar.style.width = Math.round(pct) + "%";
+        this.elProgressText.textContent = curHold.toFixed(1) + " / " + reqHold.toFixed(1) + "s";
+      }
+
+      // 4. Active Pigment & Flywheel Network Sync Dots
+      if (this.elPigmentDot && this.elPigmentName) {
+        this.elPigmentDot.style.background = activeZone.hex;
+        this.elPigmentDot.style.color = activeZone.hex;
+        this.elPigmentName.textContent = activeZone.name.toUpperCase();
+        this.elPigmentName.style.color = activeZone.soft || activeZone.hex;
+      }
 
       this.elNetworkSync.textContent = net.synced + "/" + net.total;
       let dotsHtml = "";
@@ -4942,6 +4988,52 @@
       }
       this.elComboDisplay.innerHTML = dotsHtml;
 
+      // 5. Sentry Alert Meter (consistent across all 5 levels)
+      if (this.elSentryPill && this.elSentryBar && this.elSentryVal) {
+        let peakAlert = 0;
+        for (let i = 0; i < this.environment.sentries.length; i++) {
+          if (this.environment.sentries[i].alert > peakAlert) peakAlert = this.environment.sentries[i].alert;
+        }
+        const sentryPct = Math.round(clamp(peakAlert, 0, 1) * 100);
+        this.elSentryBar.style.width = sentryPct + "%";
+        this.elSentryPill.classList.toggle("danger", sentryPct >= 72);
+        this.elSentryPill.classList.toggle("warn", sentryPct >= 35 && sentryPct < 72);
+        if (this.environment.sentries.length === 0) {
+          this.elSentryVal.textContent = "0% CALM";
+        } else if (sentryPct >= 72) {
+          this.elSentryVal.textContent = sentryPct + "% WAKING!";
+        } else if (sentryPct >= 35) {
+          this.elSentryVal.textContent = sentryPct + "% ALERT";
+        } else {
+          this.elSentryVal.textContent = sentryPct + "% QUIET";
+        }
+      }
+
+      // 6. Predator Detection Meter (consistent across all 5 levels)
+      if (this.elPredatorPill && this.elPredatorBar && this.elPredatorVal) {
+        const ws = this.environment.getWatcherStatusSummary();
+        const detectPct = Math.round(clamp(this.environment.watcherExposure, 0, 1) * 100);
+        const visualPct = detectPct > 0 ? detectPct : (ws.observing ? 18 : (ws.warning ? 8 : 0));
+        this.elPredatorBar.style.width = visualPct + "%";
+        const isDanger = detectPct >= 35 || (Boolean(ws.observing) && !this.environment.inCamoZone);
+        const isWarn = !isDanger && (Boolean(ws.warning) || detectPct > 0);
+        this.elPredatorPill.classList.toggle("danger", isDanger);
+        this.elPredatorPill.classList.toggle("warn", isWarn);
+
+        if (this.environment.inCamoZone) {
+          this.elPredatorVal.textContent = "CAMO HIDDEN";
+        } else if (detectPct >= 10) {
+          this.elPredatorVal.textContent = detectPct + "% SPOTTED!";
+        } else if (ws.observing) {
+          this.elPredatorVal.textContent = "SCAN LOCK";
+        } else if (ws.warning) {
+          this.elPredatorVal.textContent = "EYE AIMING";
+        } else {
+          this.elPredatorVal.textContent = "0% SAFE";
+        }
+      }
+
+      // 7. Instability, Noise, Prism, Adjustments
       const inst = clamp(this.environment.instability, 0, 100);
       this.elInstabilityBar.style.width = Math.round(inst) + "%";
       this.elInstabilityPill.classList.toggle("danger", inst >= 70);
@@ -4957,22 +5049,37 @@
         this.elNoisePill.classList.toggle("loud", noiseLevel > 0.72);
       }
 
+      if (this.elAdjPill && this.elAdjVal) {
+        const finiteAdj = Number.isFinite(this.adjustmentsLeft);
+        this.elAdjVal.textContent = finiteAdj ? String(this.adjustmentsLeft) : "∞";
+        this.elAdjPill.classList.toggle("low", finiteAdj && this.adjustmentsLeft <= 5);
+      }
+
+      // 8. Redline Warning Banner & Animated Circular Flywheel Tachometers
+      const warn = this.environment.getFlywheelWarningState();
       if (this.elRedlineAlert) {
-        const warn = this.environment.getFlywheelWarningState();
-        this.elRedlineAlert.classList.toggle("hidden", warn.state === "safe");
-        this.elRedlineAlert.classList.toggle("critical", warn.state === "critical");
+        this.elRedlineAlert.classList.remove("hidden", "safe", "critical");
+        if (warn.state === "critical") {
+          this.elRedlineAlert.classList.add("critical");
+        } else if (warn.state === "safe") {
+          this.elRedlineAlert.classList.add("safe");
+        }
         if (this.elRedlineText) {
           if (warn.state === "critical") {
             this.elRedlineText.textContent = warn.redlineCount > 1
-              ? "⚠ " + warn.redlineCount + " REDLINES (" + Math.round(warn.maxRpm) + " RPM!)"
-              : "⚠ REDLINE " + Math.round(warn.maxRpm) + " RPM!";
-          } else {
+              ? "⚠ " + warn.redlineCount + " REDLINES • " + Math.round(warn.maxRpm) + " RPM!"
+              : "⚠ REDLINE • " + Math.round(warn.maxRpm) + " RPM!";
+          } else if (warn.state === "caution") {
             this.elRedlineText.textContent = warn.cautionCount > 1
-              ? "⚠ " + warn.cautionCount + " HIGH RPM (" + Math.round(warn.maxRpm) + ")"
-              : "⚠ HIGH RPM " + Math.round(warn.maxRpm);
+              ? "⚠ " + warn.cautionCount + " HIGH RPM • " + Math.round(warn.maxRpm)
+              : "⚠ HIGH RPM • " + Math.round(warn.maxRpm);
+          } else {
+            this.elRedlineText.textContent = "SAFE • " + Math.round(warn.maxRpm) + " RPM";
           }
         }
       }
+
+      this.updateHudTachometerGauges();
 
       let leavesHtml = "";
       for (let i = 0; i < CONFIG.MAX_LIVES; i++) {
@@ -4980,6 +5087,43 @@
       }
       this.elLives.innerHTML = leavesHtml;
       this.updateColorSwitchUI();
+    }
+
+    updateHudTachometerGauges() {
+      if (!this.hudGaugeItems || this.hudGaugeItems.length === 0) return;
+      for (let i = 0; i < this.environment.flywheels.length; i++) {
+        const fw = this.environment.flywheels[i];
+        const g = this.hudGaugeItems[i];
+        if (!fw || !g) continue;
+
+        const frac = clamp(fw.rpm / CONFIG.MAX_RPM, 0, 1);
+        const arcLen = g.sweepLen * frac;
+        const deg = -135 + frac * 270;
+        const isRedline = fw.rpm >= fw.redlineRpm;
+        const isWarn = !isRedline && fw.rpm >= fw.warnRpm;
+
+        g.arcCircle.setAttribute("stroke-dasharray", arcLen.toFixed(2) + " " + g.circumference.toFixed(2));
+        g.arcCircle.style.stroke = isRedline ? "#ff4d5a" : (isWarn ? "#ffd93d" : (fw.matched ? "#22f07d" : fw.targetSpec.hex));
+        g.needle.style.transform = "rotate(" + deg.toFixed(1) + "deg)";
+        g.rpmText.textContent = String(Math.round(fw.rpm));
+
+        const vineSpec = fw.vine ? getPigmentById(fw.vine.colorId) : fw.targetSpec;
+        g.vineDot.style.background = vineSpec.hex;
+
+        g.card.classList.toggle("critical", isRedline);
+        g.card.classList.toggle("warn", isWarn);
+        g.card.classList.toggle("synced", !isRedline && !isWarn && fw.matched);
+
+        if (isRedline) {
+          g.statusBadge.textContent = "REDLINE!";
+        } else if (isWarn) {
+          g.statusBadge.textContent = "HIGH RPM";
+        } else if (fw.matched) {
+          g.statusBadge.textContent = "SYNC OK";
+        } else {
+          g.statusBadge.textContent = "MATCH " + fw.targetSpec.name.slice(0, 3).toUpperCase();
+        }
+      }
     }
 
     isRevvingInput() {
