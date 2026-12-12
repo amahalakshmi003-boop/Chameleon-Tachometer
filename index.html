@@ -33,7 +33,7 @@
 
         <div class="hud-group hud-center">
           <div class="hud-pill wave-pill">
-            <span class="hud-label" id="hud-level-name">EMERALD GATE</span>
+            <span class="hud-label" id="hud-level-name">JUNGLE AWAKENING</span>
             <span id="hud-wave" class="hud-value">LVL 1/5</span>
           </div>
           <div class="hud-pill network-pill" id="hud-network-pill" title="Flywheel Network Pigment Combinations">
@@ -75,8 +75,34 @@
       <!-- Level Transition Banner -->
       <div id="level-banner" class="level-banner hidden" aria-live="polite">
         <span id="level-banner-sub" class="level-banner-sub">LEVEL 1 OF 5</span>
-        <span id="level-banner-title" class="level-banner-title">Emerald Canopy Gate</span>
+        <span id="level-banner-title" class="level-banner-title">Jungle Awakening</span>
       </div>
+
+      <!-- Guided Starter Tutorial Card (Level 1: Jungle Awakening) -->
+      <aside id="guided-tutorial-card" class="guided-tutorial-card hidden" aria-label="Level 1 Step-by-Step Guide">
+        <div class="tut-header">
+          <span class="tut-badge">GUIDED STARTER STAGE</span>
+          <span id="tut-timer-text" class="tut-timer-text">18.0s LEFT</span>
+        </div>
+        <h3 class="tut-title">Jungle Awakening</h3>
+        <ol class="tut-steps">
+          <li id="tut-step-1" class="tut-step active">
+            <span class="tut-check">1</span>
+            <span>Switch pigment to <strong class="tut-green">GREEN</strong> (click button or press <kbd>1</kbd>).</span>
+          </li>
+          <li id="tut-step-2" class="tut-step">
+            <span class="tut-check">2</span>
+            <span>Click the <strong>Vine</strong> (or press <kbd>Q</kbd>) to stabilize Flywheel RPM.</span>
+          </li>
+          <li id="tut-step-3" class="tut-step">
+            <span class="tut-check">3</span>
+            <span>Keep Flywheel below <strong>Redline (8,000 RPM)</strong> for <strong>18s</strong>!</span>
+          </li>
+        </ol>
+        <div class="tut-progress-track" aria-hidden="true">
+          <div id="tut-timer-bar" class="tut-progress-fill"></div>
+        </div>
+      </aside>
 
       <!-- Touch & Mouse Friendly Controls Dock during Play -->
       <div id="play-controls" class="play-controls hidden">
@@ -148,7 +174,7 @@
               <button class="level-pill" type="button" data-level="4">4</button>
               <button class="level-pill" type="button" data-level="5">5</button>
             </div>
-            <span id="menu-level-preview" class="level-preview-name">Level 1: Emerald Canopy Gate</span>
+            <span id="menu-level-preview" class="level-preview-name">Level 1: Jungle Awakening</span>
           </div>
 
           <div class="highscore-banner">

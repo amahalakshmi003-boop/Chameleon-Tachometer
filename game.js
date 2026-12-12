@@ -96,9 +96,13 @@
   const LEVELS = [
     {
       id: 1,
-      name: "Emerald Canopy Gate",
-      shortName: "EMERALD GATE",
-      targetCatches: 6,
+      name: "Jungle Awakening",
+      shortName: "JUNGLE AWAKENING",
+      isStarter: true,
+      simpleVineNetwork: true,
+      availablePigments: ["green", "red"],
+      targetDuration: 18,
+      targetCatches: 99,
       palette: {
         skyTop: "#062c22",
         skyMid: "#0f543e",
@@ -112,24 +116,15 @@
         accent: "#22f07d"
       },
       flywheels: [
-        { nx: 0.22, ny: 0.29, rScale: 0.075, teeth: 10, speed: 1.0, targetPigment: "green", initialVine: "red" },
-        { nx: 0.78, ny: 0.24, rScale: 0.082, teeth: 12, speed: -0.9, targetPigment: "blue", initialVine: "yellow" }
+        { nx: 0.68, ny: 0.27, rScale: 0.088, teeth: 12, speed: 1.0, targetPigment: "green", initialVine: "red" }
       ],
       platforms: [
-        { nx: 0.32, ny: 0.48, nw: 0.15, kind: "wood_ledge" },
-        { nx: 0.48, ny: 0.36, nw: 0.15, kind: "moss_stone" },
-        { nx: 0.72, ny: 0.47, nw: 0.15, kind: "mushroom_pad" }
+        { nx: 0.44, ny: 0.48, nw: 0.16, kind: "wood_ledge" }
       ],
-      obstacles: [
-        { nx: 0.56, ny: 0.52, nw: 0.036, nh: 0.14, kind: "totem" }
-      ],
-      sentries: [
-        { nx: 0.52, ny: 0.36, span: 0.045, sensitivity: 0.85 }
-      ],
+      obstacles: [],
+      sentries: [],
       predators: [
-        { nx: 0.34, ny: 0.21, color: "#ffd93d" },
-        { nx: 0.66, ny: 0.20, color: "#22f07d" },
-        { nx: 0.90, ny: 0.50, color: "#ff4d5a" }
+        { nx: 0.88, ny: 0.19, color: "#22f07d", calm: true }
       ]
     },
     {
@@ -704,9 +699,9 @@
         };
       });
 
-      // Build Vines (5 colors: green, red, blue, yellow, purple), linking primary vines to each flywheel
+      // Build Vines — Level 1 uses one simple vine network; higher levels feature full multi-vine networks
       this.vines = [];
-      const vineCount = Math.max(8, this.flywheels.length * 2 + 2);
+      const vineCount = lvl.simpleVineNetwork ? 1 : Math.max(8, this.flywheels.length * 2 + 2);
       const primaryAssigned = new Set();
 
       for (let i = 0; i < vineCount; i++) {
@@ -714,16 +709,14 @@
         let linkedFlywheel = -1;
         let initialPigmentId = PIGMENTS[i % PIGMENTS.length].id;
 
-        // Assign the closest unassigned vine to each flywheel
         for (let f = 0; f < this.flywheels.length; f++) {
           if (!primaryAssigned.has(f)) {
             const fw = this.flywheels[f];
-            if (Math.abs(vx - fw.x) <= (w / vineCount) * 0.75) {
+            if (lvl.simpleVineNetwork || Math.abs(vx - fw.x) <= (w / vineCount) * 0.75) {
               primaryAssigned.add(f);
               linkedFlywheel = f;
               initialPigmentId = fw.initialVine;
-              // Position vine slightly beside the flywheel for clear visual link & easy clicking
-              vx = clamp(fw.x + (f % 2 === 0 ? -fw.r * 1.35 : fw.r * 1.35), 46, w - 46);
+              vx = clamp(fw.x + (f % 2 === 0 ? -fw.r * 1.45 : fw.r * 1.45), 46, w - 46);
               break;
             }
           }
@@ -821,9 +814,10 @@
         x: Math.round(pr.nx * w),
         y: Math.round(pr.ny * h),
         color: pr.color,
+        calm: Boolean(pr.calm),
         phase: idx * 1.7,
         blink: 2.2 + idx * 0.9,
-        visibility: 0.25
+        visibility: pr.calm ? 0.25 : 0.45
       }));
 
       this.sentries = lvl.sentries.map((st, idx) => ({
@@ -1099,11 +1093,21 @@
 
       for (let i = 0; i < this.predators.length; i++) {
         const pr = this.predators[i];
-        pr.phase += dt * 0.65;
-        pr.visibility = 0.12 + 0.85 * Math.pow(0.5 + 0.5 * Math.sin(pr.phase), 1.4);
-        pr.blink -= dt;
-        if (pr.blink < -0.14) {
-          pr.blink = 2.6 + (i % 3) * 1.1;
+        if (pr.calm) {
+          // Dormant starter-level eye stays soft and non-aggressive
+          pr.phase += dt * 0.3;
+          pr.visibility = 0.22 + 0.12 * Math.sin(pr.phase);
+          pr.blink -= dt * 0.6;
+          if (pr.blink < -0.18) {
+            pr.blink = 3.8;
+          }
+        } else {
+          pr.phase += dt * 0.65;
+          pr.visibility = 0.12 + 0.85 * Math.pow(0.5 + 0.5 * Math.sin(pr.phase), 1.4);
+          pr.blink -= dt;
+          if (pr.blink < -0.14) {
+            pr.blink = 2.6 + (i % 3) * 1.1;
+          }
         }
       }
 
@@ -1254,8 +1258,8 @@
         ctx.fill();
 
         ctx.globalAlpha = pr.visibility;
-        const dx = clamp((tx - pr.x) / 300, -1, 1) * 3.5;
-        const dy = clamp((ty - pr.y) / 300, -1, 1) * 2;
+        const dx = pr.calm ? 0 : clamp((tx - pr.x) / 300, -1, 1) * 3.5;
+        const dy = pr.calm ? 0 : clamp((ty - pr.y) / 300, -1, 1) * 2;
         const eyeOffsets = [-12, 12];
 
         for (let e = 0; e < 2; e++) {
@@ -2043,6 +2047,24 @@
       this.cy = 580;
       this.radius = 90;
       this.arcRgb = hexToRgb(PIGMENTS[0].hex);
+      this.allowedPigments = PIGMENTS.map((p) => p.id);
+      this.maxAllowedRpm = CONFIG.MAX_RPM;
+    }
+
+    setAllowedPigments(list) {
+      this.allowedPigments = (list && list.length > 0) ? list.slice() : PIGMENTS.map((p) => p.id);
+      let maxR = 4000;
+      if (this.allowedPigments.length >= PIGMENTS.length) {
+        maxR = CONFIG.MAX_RPM;
+      } else {
+        maxR = 0;
+        for (let i = 0; i < this.allowedPigments.length; i++) {
+          const spec = getPigmentById(this.allowedPigments[i]);
+          if (spec.maxRpm > maxR) maxR = spec.maxRpm;
+        }
+      }
+      this.maxAllowedRpm = maxR;
+      this.rpm = clamp(this.rpm, 600, this.maxAllowedRpm);
     }
 
     reset() {
@@ -2080,16 +2102,19 @@
       }
 
       const ratio = clamp(rel / sweep, 0.06, 0.96);
-      this.rpm = ratio * CONFIG.MAX_RPM;
+      this.rpm = clamp(ratio * CONFIG.MAX_RPM, 600, this.maxAllowedRpm);
       return true;
     }
 
     setZonePreset(zoneId) {
-      if (this.overheated) return false;
+      if (this.overheated) return { ok: false, reason: "overheat" };
+      if (!this.allowedPigments.includes(zoneId)) {
+        return { ok: false, reason: "locked" };
+      }
       const found = PIGMENTS.find((z) => z.id === zoneId);
-      if (!found) return false;
+      if (!found) return { ok: false, reason: "invalid" };
       this.rpm = found.presetRpm;
-      return true;
+      return { ok: true };
     }
 
     update(dt, isRevving) {
@@ -2103,7 +2128,7 @@
         }
       } else {
         if (isRevving) {
-          this.rpm = Math.min(CONFIG.MAX_RPM, this.rpm + CONFIG.REV_RATE * dt);
+          this.rpm = Math.min(this.maxAllowedRpm, this.rpm + CONFIG.REV_RATE * dt);
         } else if (!this.isDragging) {
           if (this.rpm > CONFIG.IDLE_RPM) {
             this.rpm = Math.max(CONFIG.IDLE_RPM, this.rpm - CONFIG.COAST_RATE * 0.25 * dt);
@@ -2139,7 +2164,7 @@
 
     nudge(deltaRpm) {
       if (this.overheated) return false;
-      this.rpm = clamp(this.rpm + deltaRpm, 600, CONFIG.MAX_RPM);
+      this.rpm = clamp(this.rpm + deltaRpm, 600, this.maxAllowedRpm);
       return true;
     }
 
@@ -2192,19 +2217,20 @@
       ctx.fillStyle = "rgba(3, 20, 15, 0.94)";
       ctx.fill();
 
-      // Five Pigment Zone Arcs
+      // Five Pigment Zone Arcs (dimmed when locked in starter stage)
       const arcRadius = r * 0.8;
       for (let i = 0; i < PIGMENTS.length; i++) {
         const seg = PIGMENTS[i];
         const a0 = this.rpmToAngle(seg.minRpm);
         const a1 = this.rpmToAngle(seg.maxRpm);
+        const isAllowed = this.allowedPigments.includes(seg.id);
         const isCurrent = seg.id === zone.id && !this.overheated;
 
         ctx.beginPath();
         ctx.arc(0, 0, arcRadius, a0 + 0.02, a1 - 0.02);
         ctx.lineWidth = isCurrent ? r * 0.17 : r * 0.11;
         ctx.strokeStyle = seg.hex;
-        ctx.globalAlpha = isCurrent ? 1 : 0.44;
+        ctx.globalAlpha = !isAllowed ? 0.13 : (isCurrent ? 1 : 0.48);
         ctx.stroke();
       }
 
@@ -2775,14 +2801,17 @@
       this.spawnTimer = 0.6;
     }
 
-    spawnBug(w, h, levelId) {
+    spawnBug(w, h, lvlDef) {
+      const levelId = lvlDef.id;
+      const poolIds = lvlDef.availablePigments || PIGMENTS.map((p) => p.id);
+      const chosenId = poolIds[Math.floor(Math.random() * poolIds.length)];
+      const spec = getPigmentById(chosenId);
+
       const roll = Math.random();
       let type = "standard";
-      const spec = PIGMENTS[Math.floor(Math.random() * PIGMENTS.length)];
-
-      if (levelId >= 2 && roll < 0.14) {
+      if (!lvlDef.isStarter && levelId >= 2 && roll < 0.14) {
         type = "wasp";
-      } else if (roll > 0.90) {
+      } else if (!lvlDef.isStarter && roll > 0.90) {
         type = "prism";
       }
 
@@ -2847,11 +2876,12 @@
       });
     }
 
-    update(dt, w, h, levelId, startledTimer, surgeSlowActive, onEscape) {
+    update(dt, w, h, lvlDef, startledTimer, surgeSlowActive, onEscape) {
       this.spawnTimer -= dt;
-      const interval = Math.max(0.75, 1.9 - levelId * 0.14);
+      const levelId = lvlDef.id;
+      const interval = lvlDef.isStarter ? 2.4 : Math.max(0.75, 1.9 - levelId * 0.14);
       if (this.spawnTimer <= 0) {
-        this.spawnBug(w, h, levelId);
+        this.spawnBug(w, h, lvlDef);
         this.spawnTimer = interval * (0.75 + Math.random() * 0.5);
       }
 
@@ -3124,6 +3154,12 @@
       this.elGameoverBadge = document.getElementById("gameover-badge");
       this.elGameoverTitle = document.getElementById("gameover-title");
       this.elGameoverReason = document.getElementById("gameover-reason");
+      this.tutorialCard = document.getElementById("guided-tutorial-card");
+      this.elTutStep1 = document.getElementById("tut-step-1");
+      this.elTutStep2 = document.getElementById("tut-step-2");
+      this.elTutStep3 = document.getElementById("tut-step-3");
+      this.elTutTimerText = document.getElementById("tut-timer-text");
+      this.elTutTimerBar = document.getElementById("tut-timer-bar");
 
       this.audio = new AudioEngine();
       this.environment = new JungleEnvironment();
@@ -3148,6 +3184,7 @@
       this.selectedStartLevel = 1;
       this.currentLevelIndex = 0;
       this.levelCatches = 0;
+      this.level1SafeTimer = 0;
       this.bannerTimer = 0;
       this.startledTimer = 0;
       this.snapNoiseSpike = 0;
@@ -3213,6 +3250,7 @@
       if (this.elLevelPreview) {
         this.elLevelPreview.textContent = "Level " + lvlDef.id + ": " + lvlDef.name;
       }
+      this.tachometer.setAllowedPigments(lvlDef.availablePigments);
       this.environment.configureLevel(lvlDef, this.viewWidth, this.viewHeight);
     }
 
@@ -3482,8 +3520,10 @@
     }
 
     shiftPigmentZone(zoneId) {
-      if (!this.tachometer.setZonePreset(zoneId)) {
-        this.triggerInvalidFeedback(this.tachometer.cx, this.tachometer.cy - this.tachometer.radius - 12, "COOLING DOWN!");
+      const res = this.tachometer.setZonePreset(zoneId);
+      if (!res.ok) {
+        const msg = res.reason === "locked" ? "UNLOCKS IN LVL 2+!" : "COOLING DOWN!";
+        this.triggerInvalidFeedback(this.tachometer.cx, this.tachometer.cy - this.tachometer.radius - 12, msg);
         return;
       }
       const idx = getPigmentIndex(zoneId);
@@ -3618,7 +3658,10 @@
         this.tachometer.isDragging = false;
         this.revPedal.classList.remove("active");
         this.levelBanner.classList.add("hidden");
+        if (this.tutorialCard) this.tutorialCard.classList.add("hidden");
         this.audio.updateRpmHum(0, false, false);
+      } else {
+        this.updateTutorialCard();
       }
 
       if (nextState === GAME_STATES.MENU) {
@@ -3662,6 +3705,8 @@
       this.currentLevelIndex = clamp(index, 0, LEVELS.length - 1);
       const lvl = LEVELS[this.currentLevelIndex];
       this.levelCatches = 0;
+      this.level1SafeTimer = 0;
+      this.tachometer.setAllowedPigments(lvl.availablePigments);
       this.environment.configureLevel(lvl, this.viewWidth, this.viewHeight);
       this.chameleon.setLayout(
         this.viewWidth,
@@ -3673,6 +3718,7 @@
       this.chameleon.resetPosition(this.viewWidth, this.environment.walkwayY);
       this.showLevelBanner(lvl);
       this.updateHUD();
+      this.updateTutorialCard();
     }
 
     startNewGame() {
@@ -3688,6 +3734,8 @@
       this.startledTimer = 0;
       this.snapNoiseSpike = 0;
       this.brambleCooldown = 0;
+      this.redlineBeepTimer = 0;
+      this.level1SafeTimer = 0;
 
       this.tachometer.reset();
       this.bugs.reset();
@@ -3717,6 +3765,21 @@
 
     checkLevelCompletion() {
       const currentLvl = LEVELS[this.currentLevelIndex];
+      if (currentLvl.isStarter) {
+        if (this.level1SafeTimer >= currentLvl.targetDuration) {
+          this.score += 300;
+          if (this.score > this.highScore) {
+            this.highScore = this.score;
+            this.saveHighScore(this.highScore);
+          }
+          this.audio.playLevelUp();
+          this.bugs.bugs = [];
+          this.bugs.addPopup(this.viewWidth * 0.5, 110, "JUNGLE AWAKENED! +300", "#85ffba");
+          this.loadLevel(this.currentLevelIndex + 1);
+        }
+        return;
+      }
+
       const net = this.environment.getNetworkSummary();
       if (net.allSynced && this.levelCatches >= currentLvl.targetCatches) {
         if (this.currentLevelIndex + 1 < LEVELS.length) {
@@ -3881,11 +3944,45 @@
     updateColorSwitchUI() {
       const zone = this.tachometer.getActiveZone();
       const locked = this.tachometer.overheated;
+      const allowed = this.tachometer.allowedPigments;
       document.querySelectorAll("#pigment-switch-bar .color-switch-btn").forEach((btn) => {
-        btn.classList.toggle("active", !locked && btn.dataset.zone === zone.id);
+        const isAllowed = allowed.includes(btn.dataset.zone);
+        btn.classList.toggle("active", !locked && isAllowed && btn.dataset.zone === zone.id);
         btn.classList.toggle("locked", locked);
+        btn.classList.toggle("unavailable", !isAllowed);
+        btn.disabled = !isAllowed;
       });
       this.revPedal.classList.toggle("locked", locked);
+    }
+
+    updateTutorialCard() {
+      if (!this.tutorialCard) return;
+      const lvl = LEVELS[this.currentLevelIndex];
+      const visible = this.state === GAME_STATES.PLAYING && Boolean(lvl.isStarter);
+      this.tutorialCard.classList.toggle("hidden", !visible);
+      if (!visible) return;
+
+      const fw = this.environment.flywheels[0];
+      const activeZone = this.tachometer.getActiveZone();
+      const step1Done = activeZone.id === "green" || (fw && fw.matched);
+      const step2Done = Boolean(fw && fw.matched);
+      const step3Done = this.level1SafeTimer >= lvl.targetDuration;
+
+      this.elTutStep1.classList.toggle("done", step1Done);
+      this.elTutStep1.classList.toggle("active", !step1Done);
+
+      this.elTutStep2.classList.toggle("done", step2Done);
+      this.elTutStep2.classList.toggle("active", step1Done && !step2Done);
+
+      this.elTutStep3.classList.toggle("done", step3Done);
+      this.elTutStep3.classList.toggle("active", step2Done && !step3Done);
+
+      const remaining = Math.max(0, lvl.targetDuration - this.level1SafeTimer);
+      const belowRedline = fw && fw.rpm < fw.redlineRpm;
+      this.elTutTimerText.textContent = belowRedline
+        ? remaining.toFixed(1) + "s LEFT"
+        : "⚠ ABOVE REDLINE!";
+      this.elTutTimerBar.style.width = Math.round(clamp(this.level1SafeTimer / lvl.targetDuration, 0, 1) * 100) + "%";
     }
 
     updateHUD(noiseLevel) {
@@ -4054,12 +4151,12 @@
         this.chameleon.updateVisuals(dt, activeZone.hex, this.isFever, this.elapsed);
         this.evaluateTongueHit();
 
-        const lvlId = LEVELS[this.currentLevelIndex].id;
+        const currentLvl = LEVELS[this.currentLevelIndex];
         this.bugs.update(
           dt,
           this.viewWidth,
           this.viewHeight,
-          lvlId,
+          currentLvl,
           this.startledTimer,
           this.environment.flywheelSurgeTimer > 0,
           (escapedBug) => {
@@ -4069,11 +4166,25 @@
           }
         );
 
+        // Level 1: Jungle Awakening win timer (keep flywheel below redline for targetDuration)
+        if (currentLvl.isStarter && this.environment.flywheels.length > 0) {
+          const fw0 = this.environment.flywheels[0];
+          if (fw0.rpm < fw0.redlineRpm) {
+            this.level1SafeTimer = Math.min(currentLvl.targetDuration, this.level1SafeTimer + dt);
+          }
+          this.updateTutorialCard();
+          if (this.level1SafeTimer >= currentLvl.targetDuration) {
+            this.checkLevelCompletion();
+            return;
+          }
+        }
+
         this.updateHUD(noiseLevel);
         this.audio.updateRpmHum(this.tachometer.needleRpm, true, revving);
         this.shakeTimer = Math.max(0, this.shakeTimer - dt);
       } else {
-        const demoRpm = 2400 + Math.sin(this.elapsed * 0.9) * 2100 + 2100;
+        const rawDemo = 2000 + Math.sin(this.elapsed * 0.9) * 1400 + 1400;
+        const demoRpm = clamp(rawDemo, 600, this.tachometer.maxAllowedRpm);
         this.tachometer.rpm = demoRpm;
         this.tachometer.needleRpm = lerp(this.tachometer.needleRpm, demoRpm, dt * 4);
         const demoRatio = clamp(this.tachometer.needleRpm / CONFIG.MAX_RPM, 0, 1);
