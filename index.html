@@ -33,8 +33,14 @@
 
         <div class="hud-group hud-center">
           <div class="hud-pill wave-pill">
-            <span class="hud-label">CANOPY</span>
-            <span id="hud-wave" class="hud-value">LVL 1</span>
+            <span class="hud-label" id="hud-level-name">EMERALD GATE</span>
+            <span id="hud-wave" class="hud-value">LVL 1/5</span>
+          </div>
+          <div class="hud-pill noise-pill" id="hud-noise-pill">
+            <span class="hud-label">NOISE</span>
+            <div class="fever-bar-track" aria-hidden="true">
+              <div id="hud-noise-bar" class="noise-bar-fill"></div>
+            </div>
           </div>
         </div>
 
@@ -52,6 +58,12 @@
         </div>
       </header>
 
+      <!-- Level Transition Banner -->
+      <div id="level-banner" class="level-banner hidden" aria-live="polite">
+        <span id="level-banner-sub" class="level-banner-sub">LEVEL 1 OF 5</span>
+        <span id="level-banner-title" class="level-banner-title">Emerald Canopy Gate</span>
+      </div>
+
       <!-- Touch & Mouse Friendly Rev Pedal / Action Bar during Play -->
       <div id="play-controls" class="play-controls hidden">
         <button id="btn-rev-pedal" class="rev-pedal" type="button" aria-label="Hold to Rev Tachometer">
@@ -60,7 +72,7 @@
           <span class="rev-pedal-sub">SPACE / W / ↑ / RIGHT-CLICK</span>
         </button>
         <div class="aim-hint-badge" id="aim-hint-badge">
-          CLICK / TAP BUGS TO SNAP TONGUE &bull; <kbd>F</kbd> AUTO-SNAP
+          <kbd>A</kbd><kbd>D</kbd> WALKWAY &bull; CLICK BUGS TO SNAP &bull; <kbd>F</kbd> AUTO-SNAP
         </div>
       </div>
 
@@ -77,10 +89,23 @@
           </p>
 
           <div class="color-spectrum-strip" aria-hidden="true">
-            <span class="swatch swatch-emerald" title="Emerald 1-3k RPM"></span>
-            <span class="swatch swatch-amber" title="Amber 3-5k RPM"></span>
-            <span class="swatch swatch-magenta" title="Magenta 5-7k RPM"></span>
-            <span class="swatch swatch-cyan" title="Cyan 7-8.8k RPM"></span>
+            <span class="swatch swatch-green" title="Green Vine Spectrum"></span>
+            <span class="swatch swatch-red" title="Red Vine Spectrum"></span>
+            <span class="swatch swatch-blue" title="Blue Vine Spectrum"></span>
+            <span class="swatch swatch-yellow" title="Yellow Vine Spectrum"></span>
+            <span class="swatch swatch-purple" title="Purple Vine Spectrum"></span>
+          </div>
+
+          <div class="level-selector" role="group" aria-label="Select Starting Level">
+            <span class="level-sel-label">SELECT JUNGLE LEVEL</span>
+            <div class="level-pills" id="level-pills">
+              <button class="level-pill active" type="button" data-level="1">1</button>
+              <button class="level-pill" type="button" data-level="2">2</button>
+              <button class="level-pill" type="button" data-level="3">3</button>
+              <button class="level-pill" type="button" data-level="4">4</button>
+              <button class="level-pill" type="button" data-level="5">5</button>
+            </div>
+            <span id="menu-level-preview" class="level-preview-name">Level 1: Emerald Canopy Gate</span>
           </div>
 
           <div class="highscore-banner">
@@ -138,18 +163,20 @@
             </div>
 
             <div class="inst-block">
-              <h3>3. Snap &amp; Combo</h3>
+              <h3>3. Walkway, Obstacles &amp; Snap</h3>
               <p>
-                <strong>Left-Click / Tap</strong> anywhere in the jungle (or press <kbd>F</kbd> / <kbd>Enter</kbd>)
-                to launch Camo's tongue! Matching colors score huge combos and charge <strong>Prism Fever</strong>.
+                Move along the <strong>Central Walkway</strong> with <kbd>A</kbd>/<kbd>D</kbd> or <kbd>←</kbd>/<kbd>→</kbd>
+                to angle shots around <strong>Jungle Obstacles</strong>. <strong>Click / Tap</strong> bugs (or press
+                <kbd>F</kbd>) to snap!
               </p>
             </div>
 
             <div class="inst-block">
-              <h3>4. Watch Redline &amp; Wasps</h3>
+              <h3>4. Sentries, Eyes &amp; 5 Levels</h3>
               <p>
-                Don't hold past <strong>8800 RPM</strong> for too long or the tachometer overheats! Avoid snapping
-                dark <strong>Shadow Wasps</strong>, and don't let chromatic bugs escape past the canopy edge.
+                High RPM noise alerts <strong>Sound-Sensitive Sentries</strong>! Watch hidden
+                <strong>Predator Eyes</strong> in the foliage, dodge <strong>Shadow Wasps</strong>, and clear all
+                <strong>5 Chromatic Levels</strong>.
               </p>
             </div>
           </div>
@@ -174,10 +201,10 @@
         </div>
       </section>
 
-      <!-- Game Over Screen -->
+      <!-- Game Over / Victory Screen -->
       <section id="gameover-screen" class="overlay-screen hidden" role="dialog" aria-labelledby="gameover-title">
         <div class="modal-card glass-panel compact-card">
-          <div class="title-badge">EXPEDITION COMPLETE</div>
+          <div id="gameover-badge" class="title-badge">EXPEDITION COMPLETE</div>
           <h2 id="gameover-title" class="modal-title">Canopy Overrun!</h2>
 
           <div class="stats-grid">
