@@ -53,6 +53,9 @@
               <div id="hud-noise-bar" class="noise-bar-fill"></div>
             </div>
           </div>
+          <div class="hud-pill redline-alert-pill hidden" id="hud-redline-alert" role="status">
+            <span class="redline-alert-text" id="hud-redline-text">⚠ REDLINE</span>
+          </div>
         </div>
 
         <div class="hud-group hud-right">
@@ -203,11 +206,11 @@
             </div>
 
             <div class="inst-block">
-              <h3>3. Vines &amp; Flywheel Networks</h3>
+              <h3>3. Flywheel Speed &amp; Redline</h3>
               <p>
-                <strong>Click any Vine</strong> (or press <kbd>Q</kbd>) to shift its pigment to match its connected
-                <strong>Flywheel's Target Range</strong>, or click/<kbd>E</kbd> the flywheel when your RPM matches!
-                Wrong pigments raise <strong>Mechanical Instability</strong>.
+                Each <strong>Flywheel</strong> tracks live RPM on its tachometer. <strong>Correct pigment shifts</strong>
+                stabilize RPM inside its <strong>Safe Range</strong>; wrong shifts spike RPM toward the
+                <strong>Redline</strong> and trigger a <strong>Critical Failure</strong> at 10,000 RPM!
               </p>
             </div>
 
@@ -245,6 +248,7 @@
         <div class="modal-card glass-panel compact-card">
           <div id="gameover-badge" class="title-badge">EXPEDITION COMPLETE</div>
           <h2 id="gameover-title" class="modal-title">Canopy Overrun!</h2>
+          <p id="gameover-reason" class="modal-subtitle"></p>
 
           <div class="stats-grid">
             <div class="stat-box">

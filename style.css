@@ -203,6 +203,34 @@ body {
   color: #fff;
 }
 
+.redline-alert-pill {
+  border-color: #ffd93d;
+  background: rgba(58, 22, 10, 0.88);
+  animation: redlinePulse 0.75s ease-in-out infinite alternate;
+}
+
+.redline-alert-pill.critical {
+  border-color: #ff4d5a;
+  background: rgba(88, 12, 24, 0.94);
+  box-shadow: 0 0 24px rgba(255, 77, 90, 0.85);
+}
+
+.redline-alert-text {
+  font-size: 0.78rem;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  color: #ffe58f;
+}
+
+.redline-alert-pill.critical .redline-alert-text {
+  color: #ff9ba3;
+}
+
+@keyframes redlinePulse {
+  from { transform: scale(1); }
+  to { transform: scale(1.06); }
+}
+
 .level-banner {
   position: absolute;
   top: 78px;

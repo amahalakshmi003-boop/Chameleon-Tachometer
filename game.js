@@ -558,6 +558,15 @@
       this.playTone(680, 0.18, "sawtooth", 0.09, 280);
     }
 
+    playRedlineWarning() {
+      this.playTone(880, 0.08, "square", 0.06, 980);
+    }
+
+    playCriticalFailure() {
+      this.playTone(320, 0.45, "sawtooth", 0.15, 55);
+      setTimeout(() => this.playTone(180, 0.4, "square", 0.12, 42), 90);
+    }
+
     playSentryAlert() {
       this.playTone(760, 0.11, "triangle", 0.08, 980);
       setTimeout(() => this.playTone(980, 0.13, "triangle", 0.08, 660), 90);
@@ -627,7 +636,8 @@
     resize(w, h) {
       const preserveVines = this.vines.map((v) => v.pigmentId);
       const preserveSync = this.flywheels.map((fw) => ({
-        rpmBoost: fw.rpmBoost,
+        rpm: fw.rpm,
+        needleRpm: fw.needleRpm,
         overdriveTimer: fw.overdriveTimer
       }));
       this.width = w;
@@ -656,10 +666,13 @@
         });
       }
 
-      // Build Mechanical Flywheels first so vines can link directly to them
+      // Build Mechanical Flywheels with individual RPM management & safety thresholds
       this.flywheels = lvl.flywheels.map((fw, idx) => {
         const targetSpec = getPigmentById(fw.targetPigment);
         const prev = preservedFw && preservedFw[idx];
+        const safeMin = 1600 + (idx % 2) * 400;
+        const safeMax = 5600 + (idx % 2) * 400;
+        const initialRpm = 3500 + idx * 550;
         return {
           index: idx,
           x: Math.round(fw.nx * w),
@@ -675,8 +688,17 @@
           connectedPigment: fw.initialVine,
           matched: false,
           inOperatingRange: false,
+          rpm: prev ? prev.rpm : initialRpm,
+          needleRpm: prev ? prev.needleRpm : initialRpm,
+          needleVel: 0,
+          safeMinRpm: safeMin,
+          safeMaxRpm: safeMax,
+          safeTargetRpm: Math.round((safeMin + safeMax) * 0.5),
+          warnRpm: 6800,
+          redlineRpm: 8000,
+          criticalRpm: 10000,
+          failed: false,
           overdriveTimer: prev ? prev.overdriveTimer : 0,
-          rpmBoost: prev ? prev.rpmBoost : 1,
           flashTimer: 0,
           mismatchTimer: 0
         };
@@ -881,10 +903,14 @@
         if (fw.matched) {
           fw.flashTimer = 1.0;
           fw.mismatchTimer = 0;
+          // Correct pigment adjustment stabilizes and reduces excess RPM
+          fw.rpm = Math.max(fw.safeTargetRpm, fw.rpm - 1250);
           this.instability = Math.max(0, this.instability - 16);
           return { linked: true, matched: true, flywheel: fw, changed: changed };
         } else {
           fw.mismatchTimer = 1.0;
+          // Incorrect pigment adjustment spikes RPM toward redline
+          fw.rpm = Math.min(fw.criticalRpm + 80, fw.rpm + (changed ? 1150 : 650));
           this.instability = Math.min(100, this.instability + 12);
           return { linked: true, matched: false, flywheel: fw, changed: changed };
         }
@@ -926,19 +952,22 @@
 
       if (!fw.matched) {
         fw.mismatchTimer = 1.0;
+        fw.rpm = Math.min(fw.criticalRpm + 80, fw.rpm + 1050);
         this.instability = Math.min(100, this.instability + 10);
         return { status: "wrong_vine", target: fw.targetSpec };
       }
 
       if (!inRange || !pigmentMatch) {
         fw.mismatchTimer = 1.0;
+        fw.rpm = Math.min(fw.criticalRpm + 80, fw.rpm + 900);
         this.instability = Math.min(100, this.instability + 10);
         return { status: "wrong_rpm", target: fw.targetSpec };
       }
 
-      // Correct pigment + operating range -> Network Overdrive Surge!
+      // Correct pigment + operating range -> Harmonic Brake & Network Overdrive!
       fw.overdriveTimer = 3.2;
       fw.flashTimer = 1.2;
+      fw.rpm = Math.max(fw.safeMinRpm + 300, Math.min(fw.safeTargetRpm, fw.rpm - 1800));
       this.flywheelSurgeTimer = CONFIG.FLYWHEEL_SURGE;
       this.flywheelCooldown = CONFIG.FLYWHEEL_COOLDOWN;
       this.instability = Math.max(0, this.instability - 24);
@@ -949,6 +978,21 @@
       }
 
       return { status: "surge", target: fw.targetSpec };
+    }
+
+    getFlywheelWarningState() {
+      let maxRpm = 0;
+      let state = "safe";
+      for (let i = 0; i < this.flywheels.length; i++) {
+        const fw = this.flywheels[i];
+        if (fw.rpm > maxRpm) maxRpm = fw.rpm;
+        if (fw.rpm >= fw.redlineRpm) {
+          state = "critical";
+        } else if (fw.rpm >= fw.warnRpm && state !== "critical") {
+          state = "caution";
+        }
+      }
+      return { state: state, maxRpm: maxRpm };
     }
 
     update(dt, time, tachRpm, tachPigmentId, noiseLevel, targetX, targetY) {
@@ -984,9 +1028,12 @@
         v.endY = v.length;
       }
 
-      // Evaluate Flywheel operating speeds & mechanical instability
+      // Evaluate Flywheel RPM physics, safe range stabilization, redline & critical limits
       let mismatchedCount = 0;
       let matchedCount = 0;
+      let criticalFailure = null;
+      const lvlClimb = 175 + (this.level.id - 1) * 38;
+
       for (let i = 0; i < this.flywheels.length; i++) {
         const fw = this.flywheels[i];
         fw.flashTimer = Math.max(0, fw.flashTimer - dt * 1.4);
@@ -995,22 +1042,37 @@
 
         fw.inOperatingRange = tachRpm >= fw.targetSpec.minRpm && tachRpm <= fw.targetSpec.maxRpm;
 
-        let targetSpeed = fw.baseSpeed;
         if (fw.matched) {
           matchedCount++;
-          // Matching pigment accelerates flywheel smoothly; operating range adds harmonic boost!
-          const rangeBoost = fw.inOperatingRange ? 1.55 : 1.0;
-          const overdriveBoost = fw.overdriveTimer > 0 ? 1.75 : 1.0;
-          targetSpeed = fw.baseSpeed * (2.2 + rpmRatio * 1.8) * rangeBoost * overdriveBoost;
+          // Correct pigment stabilizes RPM smoothly inside safe operating range
+          const stabilizeRate = fw.overdriveTimer > 0 ? 1500 : (fw.inOperatingRange ? 1150 : 780);
+          if (fw.rpm > fw.safeTargetRpm) {
+            fw.rpm = Math.max(fw.safeTargetRpm, fw.rpm - stabilizeRate * dt);
+          } else if (fw.rpm < fw.safeTargetRpm) {
+            fw.rpm = Math.min(fw.safeTargetRpm, fw.rpm + stabilizeRate * 0.55 * dt);
+          }
         } else {
           mismatchedCount++;
-          // Mismatched pigment causes erratic sputter speed
-          const stutter = 0.35 + 0.45 * Math.sin(time * 9 + i * 2);
-          targetSpeed = fw.baseSpeed * stutter;
+          // Incorrect pigment allows mechanical torque runaway toward redline & critical failure
+          fw.rpm += lvlClimb * dt;
         }
 
-        fw.currentSpeed = lerp(fw.currentSpeed, targetSpeed, clamp(dt * 4.5, 0, 1));
+        // Spring-damped tachometer needle on flywheel
+        const force = (fw.rpm - fw.needleRpm) * 120;
+        fw.needleVel += (force - fw.needleVel * 15) * dt;
+        fw.needleRpm = clamp(fw.needleRpm + fw.needleVel * dt, 0, fw.criticalRpm);
+
+        // Drive physical wheel spin directly from live RPM
+        const dir = Math.sign(fw.baseSpeed) || 1;
+        const rpmSpin = (fw.needleRpm / 2200) * 2.15;
+        fw.currentSpeed = dir * (0.45 + rpmSpin);
         fw.angle += fw.currentSpeed * dt;
+
+        if (fw.rpm >= fw.criticalRpm && !criticalFailure) {
+          fw.rpm = fw.criticalRpm;
+          fw.failed = true;
+          criticalFailure = { flywheel: fw, index: i };
+        }
       }
 
       // Update Mechanical Instability
@@ -1077,7 +1139,11 @@
       this.trackX = targetX;
       this.trackY = targetY;
 
-      return { sentryAlerted: triggeredAlert, overloadTriggered: overloadTriggered };
+      return {
+        sentryAlerted: triggeredAlert,
+        overloadTriggered: overloadTriggered,
+        criticalFailure: criticalFailure
+      };
     }
 
     findObstacleHit(x1, y1, x2, y2) {
@@ -1380,43 +1446,133 @@
 
         ctx.restore();
 
-        // Clear Combination Status & Target Operating Range Badge below Flywheel
+        // Clear Animated Flywheel Tachometer Meter, Safe Range & Redline Indicators
         if (isPlaying) {
-          ctx.save();
-          const badgeY = fw.y + fw.r + 24;
-          const label = fw.matched
-            ? "✓ " + fw.targetSpec.name + " SYNC"
-            : "✕ " + connSpec.name + " ≠ " + fw.targetSpec.name;
-          const rangeText = (fw.targetSpec.minRpm / 1000).toFixed(1).replace(".0", "") + "–" +
-            (fw.targetSpec.maxRpm / 1000).toFixed(1).replace(".0", "") + "k RPM";
-
-          ctx.font = "900 11px 'Trebuchet MS', sans-serif";
-          ctx.textAlign = "center";
-          ctx.textBaseline = "middle";
-
-          const pillW = Math.max(108, ctx.measureText(label).width + 18);
-          drawRoundRect(ctx, fw.x - pillW * 0.5, badgeY - 11, pillW, 22, 10);
-          ctx.fillStyle = "rgba(4, 20, 15, 0.88)";
-          ctx.fill();
-          ctx.lineWidth = 2;
-          ctx.strokeStyle = fw.matched ? fw.targetSpec.hex : "#ff4d5a";
-          ctx.stroke();
-
-          ctx.fillStyle = fw.matched ? fw.targetSpec.soft : "#ff9ba3";
-          ctx.fillText(label, fw.x, badgeY);
-
-          ctx.font = "800 10px 'Trebuchet MS', sans-serif";
-          ctx.strokeStyle = CONFIG.INK;
-          ctx.lineWidth = 3;
-          const subMsg = isHovered
-            ? (fw.matched ? (fw.inOperatingRange ? "CLICK / [E] OVERDRIVE" : "SET RPM " + rangeText) : "SHIFT VINE TO " + fw.targetSpec.name)
-            : "TARGET " + rangeText;
-          ctx.strokeText(subMsg, fw.x, badgeY + 19);
-          ctx.fillStyle = fw.inOperatingRange && fw.matched ? "#85ffba" : "#d9efe6";
-          ctx.fillText(subMsg, fw.x, badgeY + 19);
-          ctx.restore();
+          this.renderFlywheelTachometer(ctx, fw, connSpec, time, isHovered);
         }
       }
+    }
+
+    renderFlywheelTachometer(ctx, fw, connSpec, time, isHovered) {
+      const meterX = fw.x;
+      const meterY = fw.y + fw.r + 34;
+      const mr = 24;
+      const maxRpm = fw.criticalRpm;
+      const startA = Math.PI * 0.78;
+      const sweepA = Math.PI * 1.44;
+      const rpmToA = (val) => startA + clamp(val / maxRpm, 0, 1) * sweepA;
+
+      const isRedline = fw.rpm >= fw.redlineRpm;
+      const isCaution = !isRedline && fw.rpm >= fw.warnRpm;
+      const isSafe = fw.rpm >= fw.safeMinRpm && fw.rpm <= fw.safeMaxRpm;
+
+      ctx.save();
+
+      // Flashing Redline Warning Beacon above Flywheel Hub
+      if (isRedline || isCaution) {
+        const strobe = 0.5 + 0.5 * Math.sin(time * (isRedline ? 16 : 8));
+        ctx.save();
+        ctx.translate(fw.x, fw.y - fw.r - 16);
+        ctx.globalAlpha = 0.55 + strobe * 0.45;
+        ctx.fillStyle = isRedline ? "#ff4d5a" : "#ffd93d";
+        ctx.strokeStyle = CONFIG.INK;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(0, -11);
+        ctx.lineTo(11, 8);
+        ctx.lineTo(-11, 8);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = CONFIG.INK;
+        ctx.font = "900 10px 'Trebuchet MS', sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText("!", 0, 2);
+        ctx.restore();
+      }
+
+      // Mini Tachometer Dial Pod
+      drawRoundRect(ctx, meterX - 60, meterY - 26, 120, 62, 12);
+      ctx.fillStyle = isRedline ? "rgba(62, 10, 18, 0.92)" : "rgba(4, 20, 15, 0.90)";
+      ctx.fill();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = isRedline ? "#ff4d5a" : (isCaution ? "#ffd93d" : (fw.matched ? fw.targetSpec.hex : "#ff4d5a"));
+      ctx.stroke();
+
+      // Dial Gauge on Left Side of Pod
+      const dialX = meterX - 30;
+      const dialY = meterY + 2;
+
+      ctx.beginPath();
+      ctx.arc(dialX, dialY, mr - 2, startA, startA + sweepA);
+      ctx.lineWidth = 4.5;
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.14)";
+      ctx.stroke();
+
+      // Safe Operating Range Arc (Green)
+      ctx.beginPath();
+      ctx.arc(dialX, dialY, mr - 2, rpmToA(fw.safeMinRpm), rpmToA(fw.safeMaxRpm));
+      ctx.lineWidth = 5;
+      ctx.strokeStyle = "#22f07d";
+      ctx.stroke();
+
+      // Caution Zone Arc (Amber)
+      ctx.beginPath();
+      ctx.arc(dialX, dialY, mr - 2, rpmToA(fw.warnRpm), rpmToA(fw.redlineRpm));
+      ctx.lineWidth = 5;
+      ctx.strokeStyle = "#ffd93d";
+      ctx.stroke();
+
+      // Redline Threshold Arc (Crimson)
+      ctx.beginPath();
+      ctx.arc(dialX, dialY, mr - 2, rpmToA(fw.redlineRpm), rpmToA(maxRpm));
+      ctx.lineWidth = 5.5;
+      ctx.strokeStyle = "#ff4d5a";
+      ctx.stroke();
+
+      // Animated Tachometer Needle
+      const nAng = rpmToA(fw.needleRpm);
+      ctx.save();
+      ctx.translate(dialX, dialY);
+      ctx.rotate(nAng);
+      ctx.beginPath();
+      ctx.moveTo(-4, -1.8);
+      ctx.lineTo(mr - 4, 0);
+      ctx.lineTo(-4, 1.8);
+      ctx.closePath();
+      ctx.fillStyle = isRedline ? "#ff6b78" : "#fff";
+      ctx.fill();
+      ctx.restore();
+
+      ctx.beginPath();
+      ctx.arc(dialX, dialY, 3.5, 0, Math.PI * 2);
+      ctx.fillStyle = fw.targetSpec.hex;
+      ctx.fill();
+
+      // Live RPM & Combination Status on Right Side of Pod
+      const textX = meterX + 24;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.font = "900 11px 'Trebuchet MS', sans-serif";
+      ctx.fillStyle = isRedline ? "#ff808b" : (isCaution ? "#ffe58f" : "#f3fff9");
+      ctx.fillText(Math.round(fw.rpm) + " RPM", textX, meterY - 12);
+
+      ctx.font = "900 10px 'Trebuchet MS', sans-serif";
+      ctx.fillStyle = fw.matched ? fw.targetSpec.soft : "#ff9ba3";
+      const comboLabel = fw.matched ? "✓ " + fw.targetSpec.name : "✕ " + connSpec.name + "≠" + fw.targetSpec.name;
+      ctx.fillText(comboLabel, textX, meterY + 2);
+
+      ctx.font = "800 9px 'Trebuchet MS', sans-serif";
+      let statusLabel = isSafe ? "SAFE RANGE" : (isRedline ? "⚠ REDLINE!" : (isCaution ? "HIGH RPM!" : "STABILIZING"));
+      if (isHovered && fw.matched && fw.inOperatingRange) {
+        statusLabel = "CLICK/[E] BRAKE";
+      }
+      ctx.fillStyle = isRedline ? "#ff4d5a" : (isCaution ? "#ffd93d" : "#85ffba");
+      ctx.fillText(statusLabel, textX, meterY + 17);
+
+      ctx.restore();
     }
 
     renderVines(ctx, time, isPlaying) {
@@ -2958,6 +3114,8 @@
       this.elInstabilityPill = document.getElementById("hud-instability-pill");
       this.elNoiseBar = document.getElementById("hud-noise-bar");
       this.elNoisePill = document.getElementById("hud-noise-pill");
+      this.elRedlineAlert = document.getElementById("hud-redline-alert");
+      this.elRedlineText = document.getElementById("hud-redline-text");
       this.elLives = document.getElementById("hud-lives");
       this.elMenuBest = document.getElementById("menu-highscore");
       this.elMuteIcon = document.getElementById("mute-icon");
@@ -2965,6 +3123,7 @@
       this.elLevelPreview = document.getElementById("menu-level-preview");
       this.elGameoverBadge = document.getElementById("gameover-badge");
       this.elGameoverTitle = document.getElementById("gameover-title");
+      this.elGameoverReason = document.getElementById("gameover-reason");
 
       this.audio = new AudioEngine();
       this.environment = new JungleEnvironment();
@@ -2983,6 +3142,7 @@
       this.pointerY = 300;
       this.pointerInside = false;
       this.brambleCooldown = 0;
+      this.redlineBeepTimer = 0;
 
       this.state = GAME_STATES.MENU;
       this.selectedStartLevel = 1;
@@ -3699,13 +3859,18 @@
       this.updateHUD();
 
       if (this.lives <= 0) {
-        this.triggerEndScreen(false);
+        this.triggerEndScreen(false, "All canopy leaves were lost!");
       }
     }
 
-    triggerEndScreen(isVictory) {
-      this.elGameoverBadge.textContent = isVictory ? "ALL 5 LEVELS CLEARED!" : "EXPEDITION COMPLETE";
-      this.elGameoverTitle.textContent = isVictory ? "Jungle Champion!" : "Canopy Overrun!";
+    triggerEndScreen(isVictory, reasonText, customBadge, customTitle) {
+      this.elGameoverBadge.textContent = customBadge || (isVictory ? "ALL 5 LEVELS CLEARED!" : "EXPEDITION COMPLETE");
+      this.elGameoverTitle.textContent = customTitle || (isVictory ? "Jungle Champion!" : "Canopy Overrun!");
+      if (this.elGameoverReason) {
+        this.elGameoverReason.textContent = reasonText || (isVictory
+          ? "Every chromatic flywheel network harmonized across all 5 levels!"
+          : "The jungle canopy fell out of balance.");
+      }
       document.getElementById("go-score").textContent = String(this.score);
       document.getElementById("go-best").textContent = String(this.highScore);
       document.getElementById("go-combo").textContent = "x" + this.maxCombo;
@@ -3757,6 +3922,17 @@
       if (typeof noiseLevel === "number") {
         this.elNoiseBar.style.width = Math.round(clamp(noiseLevel, 0, 1) * 100) + "%";
         this.elNoisePill.classList.toggle("loud", noiseLevel > 0.72);
+      }
+
+      if (this.elRedlineAlert) {
+        const warn = this.environment.getFlywheelWarningState();
+        this.elRedlineAlert.classList.toggle("hidden", warn.state === "safe");
+        this.elRedlineAlert.classList.toggle("critical", warn.state === "critical");
+        if (this.elRedlineText) {
+          this.elRedlineText.textContent = warn.state === "critical"
+            ? "⚠ REDLINE " + Math.round(warn.maxRpm) + " RPM!"
+            : "⚠ HIGH RPM " + Math.round(warn.maxRpm);
+        }
       }
 
       let leavesHtml = "";
@@ -3823,6 +3999,27 @@
           this.audio.playOverheat();
           this.bugs.addPopup(this.viewWidth * 0.5, 130, "INSTABILITY OVERLOAD! -1 LEAF", "#ff4d5a");
           this.loseLife();
+        }
+
+        if (envEvents.criticalFailure) {
+          const cf = envEvents.criticalFailure;
+          this.audio.playCriticalFailure();
+          this.bugs.spawnBurst(cf.flywheel.x, cf.flywheel.y, "#ff4d5a", 34);
+          this.bugs.spawnRing(cf.flywheel.x, cf.flywheel.y, "#ff4d5a", cf.flywheel.r + 65);
+          this.triggerEndScreen(
+            false,
+            "Flywheel #" + (cf.index + 1) + " (" + cf.flywheel.targetSpec.name + ") exceeded its 10,000 RPM critical limit!",
+            "CRITICAL LIMIT EXCEEDED!",
+            "Flywheel Failure!"
+          );
+          return;
+        }
+
+        const fwWarn = this.environment.getFlywheelWarningState();
+        this.redlineBeepTimer = Math.max(0, this.redlineBeepTimer - dt);
+        if (fwWarn.state === "critical" && this.redlineBeepTimer <= 0) {
+          this.audio.playRedlineWarning();
+          this.redlineBeepTimer = 0.85;
         }
 
         this.startledTimer = Math.max(0, this.startledTimer - dt);
