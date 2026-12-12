@@ -3115,9 +3115,19 @@
       this.vy = 0;
       this.onGround = true;
       this.jumpsLeft = 2;
+      this.coyoteTimer = 0;
+      this.dropThroughTimer = 0;
       this.facing = 1;
       this.squashX = 1;
       this.squashY = 1;
+      this.puff = 0;
+      this.shiftWaveTimer = 0;
+      this.skinRgb = hexToRgb(PIGMENTS[0].hex);
+      this.skinColor = PIGMENTS[0].hex;
+      this.targetHex = PIGMENTS[0].hex;
+      this.tongue.active = false;
+      this.tongue.progress = 0;
+      this.tongue.returning = false;
       this.y = this.feetY - 32 * this.scale;
       this.updateMouth();
     }
@@ -4012,25 +4022,46 @@
       this.lastTime = 0;
       this.elapsed = 0;
       this.rafId = null;
+      this.loopGeneration = 0;
+      this._initialized = false;
+      this._uiBound = false;
+      this._inputBound = false;
+      this._resizeBound = false;
     }
 
     init() {
+      if (this._initialized) return;
+      this._initialized = true;
+
       this.bindUIEvents();
       this.bindInputEvents();
       this.handleResize();
 
-      window.addEventListener("resize", () => this.handleResize());
-      if (typeof ResizeObserver !== "undefined") {
-        const observer = new ResizeObserver(() => this.handleResize());
-        observer.observe(this.stage);
+      if (!this._resizeBound) {
+        this._resizeBound = true;
+        window.addEventListener("resize", () => this.handleResize());
+        if (typeof ResizeObserver !== "undefined") {
+          const observer = new ResizeObserver(() => this.handleResize());
+          observer.observe(this.stage);
+        }
       }
 
       this.elMenuBest.textContent = String(this.highScore);
       this.applyStoredMuteState();
       this.selectStartLevel(1);
       this.setState(GAME_STATES.MENU);
+      this.startLoop();
+    }
+
+    startLoop() {
+      if (this.rafId !== null) {
+        cancelAnimationFrame(this.rafId);
+        this.rafId = null;
+      }
+      this.loopGeneration += 1;
+      const gen = this.loopGeneration;
       this.lastTime = performance.now();
-      this.loop(this.lastTime);
+      this.rafId = requestAnimationFrame((ts) => this.loop(ts, gen));
     }
 
     loadHighScore() {
@@ -4288,6 +4319,8 @@
     }
 
     bindUIEvents() {
+      if (this._uiBound) return;
+      this._uiBound = true;
       const bindBtn = (id, fn) => {
         const el = document.getElementById(id);
         if (el) {
@@ -4369,6 +4402,8 @@
     }
 
     bindInputEvents() {
+      if (this._inputBound) return;
+      this._inputBound = true;
       window.addEventListener("keydown", (e) => {
         const code = e.code;
         if (["Space", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(code)) {
@@ -4979,11 +5014,18 @@
       this.level2StableHold = 0;
       this.victoryTimer = 0;
       this.victoryFireworkTimer = 0;
+      this.lastNoiseLevel = 0;
+      this.dragStartZoneId = null;
 
+      this.keys.clear();
+      this.mouseRev = false;
+      this.pedalRev = false;
+      if (this.revPedal) this.revPedal.classList.remove("active");
       this.tachometer.reset();
       this.bugs.reset();
       this.loadLevel(this.selectedStartLevel - 1);
       this.setState(GAME_STATES.PLAYING);
+      this.lastTime = performance.now();
     }
 
     autoSnapTongue() {
@@ -5535,7 +5577,7 @@
         g.needle.style.transform = "rotate(" + deg.toFixed(1) + "deg)";
         g.rpmText.textContent = String(Math.round(fw.rpm));
 
-        const vineSpec = fw.vine ? getPigmentById(fw.vine.colorId) : fw.targetSpec;
+        const vineSpec = getPigmentById(fw.connectedPigment || fw.targetPigment);
         g.vineDot.style.background = vineSpec.hex;
 
         g.card.classList.toggle("critical", isRedline);
@@ -5565,6 +5607,13 @@
     }
 
     update(dt) {
+      if (this.state === GAME_STATES.PAUSED || this.state === GAME_STATES.GAMEOVER || this.state === GAME_STATES.STAGE_VICTORY) {
+        // Completely freeze timer, sentry movement, predator detection, and flywheel physics while paused or ended
+        this.audio.updateAmbient(dt, false);
+        this.audio.updateRpmHum(0, false, false, 0);
+        return;
+      }
+
       this.elapsed += dt;
       const activeZone = this.tachometer.getActiveZone();
       const rpmRatio = clamp(this.tachometer.needleRpm / CONFIG.MAX_RPM, 0, 1);
@@ -6040,14 +6089,18 @@
       ctx.restore();
     }
 
-    loop(timestamp) {
+    loop(timestamp, gen) {
+      if (typeof gen === "number" && gen !== this.loopGeneration) {
+        return;
+      }
       const dt = Math.min(0.05, Math.max(0.001, (timestamp - this.lastTime) / 1000));
       this.lastTime = timestamp;
 
       this.update(dt);
       this.render();
 
-      this.rafId = requestAnimationFrame((ts) => this.loop(ts));
+      const activeGen = typeof gen === "number" ? gen : this.loopGeneration;
+      this.rafId = requestAnimationFrame((ts) => this.loop(ts, activeGen));
     }
   }
 
@@ -6056,9 +6109,14 @@
      ======================================================================== */
 
   function initializeGame() {
+    if (window.G0953Game) {
+      window.G0953Game.init();
+      return window.G0953Game;
+    }
     const app = new GameApp();
-    app.init();
     window.G0953Game = app;
+    app.init();
+    return app;
   }
 
   if (document.readyState === "loading") {
