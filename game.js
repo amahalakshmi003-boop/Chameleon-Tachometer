@@ -843,7 +843,10 @@
       const preserveSync = this.flywheels.map((fw) => ({
         rpm: fw.rpm,
         needleRpm: fw.needleRpm,
-        overdriveTimer: fw.overdriveTimer
+        overdriveTimer: fw.overdriveTimer,
+        flashTimer: fw.flashTimer,
+        mismatchTimer: fw.mismatchTimer,
+        failed: fw.failed
       }));
       this.width = w;
       this.height = h;
@@ -902,10 +905,10 @@
           warnRpm: 6800,
           redlineRpm: 8000,
           criticalRpm: 10000,
-          failed: false,
+          failed: prev ? Boolean(prev.failed) : false,
           overdriveTimer: prev ? prev.overdriveTimer : 0,
-          flashTimer: 0,
-          mismatchTimer: 0
+          flashTimer: prev ? prev.flashTimer : 0,
+          mismatchTimer: prev ? prev.mismatchTimer : 0
         };
       });
 
@@ -926,7 +929,7 @@
           linkedFlywheel = fwIdx;
           primaryAssigned.add(fwIdx);
           initialPigmentId = fw.initialVine;
-          vx = clamp(fw.x + (fwIdx % 2 === 0 ? -fw.r * 1.15 : fw.r * 1.15), 40, w - 40);
+          vx = clamp(fw.x + (fwIdx % 2 === 0 ? -fw.r * 1.55 : fw.r * 1.55), 28, w - 28);
         } else if (lvl.interconnectedVines) {
           // Pair vines (0,1 -> FW0), (2,3 -> FW1), (4,5 -> FW2) as interconnected vine pathways
           const fwIdx = Math.floor(i / 2) % this.flywheels.length;
@@ -934,7 +937,7 @@
           linkedFlywheel = fwIdx;
           if (i % 2 === 0) primaryAssigned.add(fwIdx);
           initialPigmentId = fw.initialVine;
-          vx = clamp(fw.x + (i % 2 === 0 ? -fw.r * 1.35 : fw.r * 1.35), 42, w - 42);
+          vx = clamp(fw.x + (i % 2 === 0 ? -fw.r * 1.55 : fw.r * 1.55), 30, w - 30);
         } else {
           for (let f = 0; f < this.flywheels.length; f++) {
             if (!primaryAssigned.has(f)) {
@@ -946,7 +949,7 @@
                 if (lvl.twoVineLanes) {
                   vx = Math.round(w * (f === 0 ? 0.19 : 0.81));
                 } else {
-                  vx = clamp(fw.x + (f % 2 === 0 ? -fw.r * 1.45 : fw.r * 1.45), 46, w - 46);
+                  vx = clamp(fw.x + (f % 2 === 0 ? -fw.r * 1.58 : fw.r * 1.58), 32, w - 32);
                 }
                 break;
               }
@@ -962,7 +965,7 @@
         this.vines.push({
           index: i,
           x: vx,
-          length: linkedFlywheel >= 0 ? Math.max(h * 0.28, this.flywheels[linkedFlywheel].y + 18) : h * (0.17 + ((i * 29 + lvl.id * 11) % 18) / 100),
+          length: linkedFlywheel >= 0 ? Math.max(h * 0.30, this.flywheels[linkedFlywheel].y + 34) : h * (0.17 + ((i * 29 + lvl.id * 11) % 18) / 100),
           phase: i * 0.9 + lvl.id * 0.4,
           speed: 1.05 + (i % 4) * 0.2,
           leaves: linkedFlywheel >= 0 ? 6 : 4 + (i % 2),
@@ -983,8 +986,8 @@
           const fw = this.flywheels[f];
           const v = this.vines[Math.min(this.vines.length - 1, f)];
           v.linkedFlywheel = f;
-          v.x = clamp(fw.x + (f % 2 === 0 ? -fw.r * 1.25 : fw.r * 1.25), 40, w - 40);
-          v.length = Math.max(h * 0.28, fw.y + 18);
+          v.x = clamp(fw.x + (f % 2 === 0 ? -fw.r * 1.55 : fw.r * 1.55), 30, w - 30);
+          v.length = Math.max(h * 0.30, fw.y + 34);
           const pid = (!isFreshLevel && preservedVines && preservedVines[v.index]) ? preservedVines[v.index] : fw.initialVine;
           const pSpec = getPigmentById(pid);
           v.pigmentId = pSpec.id;
@@ -1215,7 +1218,7 @@
     findFlywheelAt(px, py) {
       for (let i = 0; i < this.flywheels.length; i++) {
         const fw = this.flywheels[i];
-        if (Math.hypot(px - fw.x, py - fw.y) <= fw.r + 14) {
+        if (Math.hypot(px - fw.x, py - fw.y) <= fw.r + 6) {
           return { index: i, flywheel: fw };
         }
       }
@@ -2983,8 +2986,8 @@
         }
       }
 
-      const stiffness = 155;
-      const damping = 17;
+      const stiffness = 190;
+      const damping = 18;
       const force = (this.rpm - this.needleRpm) * stiffness;
       this.needleVel += (force - this.needleVel * damping) * dt;
       this.needleRpm = clamp(this.needleRpm + this.needleVel * dt, 0, CONFIG.MAX_RPM);
@@ -3002,7 +3005,7 @@
     }
 
     getActiveZone() {
-      return getZoneForRpm(this.needleRpm);
+      return getZoneForRpm(this.rpm);
     }
 
     rpmToAngle(rpm) {
@@ -3708,7 +3711,7 @@
       const minY = Math.max(88, h * 0.14);
       const maxY = Math.min(h - 125, h * 0.62);
       const startY = minY + Math.random() * Math.max(60, maxY - minY);
-      const baseSpeed = 82 + levelId * 14 + Math.random() * 42;
+      const baseSpeed = (82 + levelId * 14 + Math.random() * 42) * (lvlDef.isStarter ? 0.72 : 1);
 
       this.bugs.push({
         id: Math.random(),
@@ -4700,8 +4703,8 @@
         this.fireTongueAt(px, py);
       });
 
-      window.addEventListener("pointerup", (e) => {
-        if (e.button === 2) {
+      const finalizeDrag = (e) => {
+        if (!e || e.button === 2 || e.type === "blur" || e.type === "pointercancel") {
           this.mouseRev = false;
         }
         if (this.tachometer.isDragging) {
@@ -4710,10 +4713,22 @@
           if (this.dragStartZoneId && endZoneId !== this.dragStartZoneId) {
             if (!this.consumeAdjustment(this.tachometer.cx, this.tachometer.cy - this.tachometer.radius - 12)) {
               this.tachometer.setZonePreset(this.dragStartZoneId);
+            } else {
+              this.emitAdjustmentSound(0.24, this.tachometer.cx, this.tachometer.cy);
             }
+            this.updateColorSwitchUI();
           }
           this.dragStartZoneId = null;
         }
+      };
+
+      window.addEventListener("pointerup", finalizeDrag);
+      window.addEventListener("pointercancel", finalizeDrag);
+      window.addEventListener("blur", () => {
+        this.keys.clear();
+        this.pedalRev = false;
+        if (this.revPedal) this.revPedal.classList.remove("active");
+        finalizeDrag({ type: "blur" });
       });
 
       this.canvas.addEventListener("wheel", (e) => {
@@ -5329,8 +5344,8 @@
       }
 
       // 4. Bug capture
-      const hit = (!tongue.returning && tongue.progress >= 0.32)
-        ? this.bugs.findBugAt(tongue.tipX, tongue.tipY, 24)
+      const hit = (!tongue.returning && tongue.progress >= 0.18)
+        ? this.bugs.findBugAt(tongue.tipX, tongue.tipY, 26)
         : null;
 
       if (hit || tongue.progress >= 0.88) {
@@ -5850,6 +5865,7 @@
           this.audio.playOverheat();
           this.bugs.addPopup(this.viewWidth * 0.5, 130, "INSTABILITY OVERLOAD! -1 LEAF", "#ff4d5a");
           this.loseLife();
+          if (this.state !== GAME_STATES.PLAYING) return;
         }
 
         if (envEvents.criticalFailure) {
@@ -5908,6 +5924,7 @@
 
         this.chameleon.updateVisuals(dt, activeZone.hex, this.isFever, this.elapsed);
         this.evaluateTongueHit();
+        if (this.state !== GAME_STATES.PLAYING) return;
 
         const currentLvl = LEVELS[this.currentLevelIndex];
         this.bugs.update(
@@ -5923,6 +5940,7 @@
             this.loseLife();
           }
         );
+        if (this.state !== GAME_STATES.PLAYING) return;
 
         // Level 1: Jungle Awakening win & countdown check
         if (currentLvl.isStarter && this.environment.flywheels.length > 0) {
