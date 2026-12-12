@@ -146,9 +146,9 @@
       twoVineLanes: true,
       coupledFlywheels: true,
       availablePigments: ["green", "red", "blue"],
-      timeLimit: 32,
+      timeLimit: 36,
       requiredStableTime: 10,
-      speedPressure: 285,
+      speedPressure: 235,
       targetCatches: 99,
       palette: {
         skyTop: "#240e1a",
@@ -174,7 +174,7 @@
         { nx: 0.48, ny: 0.11, nw: 0.04, nh: 0.12, kind: "bramble" }
       ],
       sentries: [
-        { nx: 0.50, ny: "walkway", span: 0.22, sensitivity: 1.15, wakeOnFullAlert: true }
+        { nx: 0.50, ny: "walkway", span: 0.22, sensitivity: 1.05, wakeOnFullAlert: true }
       ],
       predators: [
         { nx: 0.18, ny: 0.34, color: "#ff4d5a" },
@@ -195,10 +195,10 @@
       interconnectedVines: true,
       activeWatchers: true,
       availablePigments: ["green", "red", "blue", "yellow"],
-      timeLimit: 28,
+      timeLimit: 36,
       requiredStableTime: 9,
-      speedPressure: 340,
-      instabilityMultiplier: 1.55,
+      speedPressure: 280,
+      instabilityMultiplier: 1.35,
       targetCatches: 99,
       palette: {
         skyTop: "#052036",
@@ -248,10 +248,10 @@
       camouflageZones: true,
       availablePigments: ["green", "red", "blue", "yellow", "purple"],
       maxAdjustments: 18,
-      timeLimit: 38,
+      timeLimit: 42,
       requiredStableTime: 8,
-      speedPressure: 330,
-      instabilityMultiplier: 1.5,
+      speedPressure: 295,
+      instabilityMultiplier: 1.45,
       targetCatches: 99,
       palette: {
         skyTop: "#1f1606",
@@ -278,8 +278,8 @@
       ],
       obstacles: [],
       sentries: [
-        { nx: 0.30, ny: "walkway", span: 0.15, sensitivity: 1.1, wakeOnFullAlert: true },
-        { nx: 0.70, ny: "walkway", span: 0.15, sensitivity: 1.1, wakeOnFullAlert: true }
+        { nx: 0.30, ny: "walkway", span: 0.15, sensitivity: 1.08, wakeOnFullAlert: true },
+        { nx: 0.70, ny: "walkway", span: 0.15, sensitivity: 1.08, wakeOnFullAlert: true }
       ],
       predators: [
         { nx: 0.28, ny: 0.11, color: "#ffd93d", watcher: true, initialSection: 0, cycleOffset: 0 },
@@ -304,10 +304,10 @@
       dynamicFluctuations: true,
       availablePigments: ["green", "red", "blue", "yellow", "purple"],
       maxAdjustments: 22,
-      timeLimit: 45,
+      timeLimit: 48,
       requiredStableTime: 8,
-      speedPressure: 360,
-      instabilityMultiplier: 1.65,
+      speedPressure: 325,
+      instabilityMultiplier: 1.55,
       targetCatches: 99,
       palette: {
         skyTop: "#1a0a2e",
@@ -335,14 +335,14 @@
       ],
       obstacles: [],
       sentries: [
-        { nx: 0.25, ny: "walkway", span: 0.14, sensitivity: 1.15, wakeOnFullAlert: true },
-        { nx: 0.50, ny: 0.42, span: 0.04, sensitivity: 1.15, wakeOnFullAlert: true },
-        { nx: 0.75, ny: "walkway", span: 0.14, sensitivity: 1.15, wakeOnFullAlert: true }
+        { nx: 0.25, ny: "walkway", span: 0.14, sensitivity: 1.12, wakeOnFullAlert: true },
+        { nx: 0.50, ny: 0.42, span: 0.04, sensitivity: 1.12, wakeOnFullAlert: true },
+        { nx: 0.75, ny: "walkway", span: 0.14, sensitivity: 1.12, wakeOnFullAlert: true }
       ],
       predators: [
         { nx: 0.22, ny: 0.10, color: "#b85cff", watcher: true, advancedWatcher: true, initialSection: 0, cycleOffset: 0 },
         { nx: 0.50, ny: 0.10, color: "#ffd93d", watcher: true, advancedWatcher: true, initialSection: 1, cycleOffset: 1.8 },
-        { nx: 0.78, ny: 0.10, color: "#ff4d5a", watcher: true, advancedWatcher: true, initialSection: 2, cycleOffset: 3.5 }
+        { nx: 0.78, ny: 0.10, color: "#ff4d5a", watcher: true, advancedWatcher: true, initialSection: 2, cycleOffset: 3.6 }
       ]
     }
   ];
@@ -877,7 +877,7 @@
         const prev = preservedFw && preservedFw[idx];
         const safeMin = 1600 + (idx % 2) * 400;
         const safeMax = 5600 + (idx % 2) * 400;
-        const initialRpm = 3500 + idx * 550;
+        const initialRpm = 3300 + idx * 420;
         return {
           index: idx,
           x: Math.round(fw.nx * w),
@@ -1409,7 +1409,7 @@
 
         // Level 5 Dynamic RPM Fluctuations (harmonic torque waves across flywheels)
         if (this.level.dynamicFluctuations) {
-          const wave = Math.sin(time * 2.1 + i * 1.65) * 280 + Math.cos(time * 4.2 + i * 0.85) * 145;
+          const wave = Math.sin(time * 2.1 + i * 1.65) * 220 + Math.cos(time * 4.0 + i * 0.85) * 110;
           fw.rpm = clamp(fw.rpm + wave * dt, 800, fw.criticalRpm);
         }
       }
@@ -1487,7 +1487,7 @@
           pr.cycleTimer += dt;
           const dormEnd = pr.advancedWatcher ? 1.8 : 2.6;
           const warnEnd = pr.advancedWatcher ? 3.4 : 4.5;
-          const cycleLen = pr.advancedWatcher ? 5.2 : 6.4;
+          const cycleLen = pr.advancedWatcher ? 5.4 : 6.4;
           const phaseT = pr.cycleTimer % cycleLen;
           if (phaseT < dormEnd) {
             if (pr.watchState === "observing") {
@@ -1541,12 +1541,12 @@
       let predatorDetected = false;
       if (this.level.activeWatchers) {
         if (exposedThisFrame && !this.inCamoZone) {
-          this.watcherExposure = Math.min(1, this.watcherExposure + 1.55 * dt);
+          this.watcherExposure = Math.min(1, this.watcherExposure + 1.25 * dt);
           if (this.watcherExposure >= 1) {
             predatorDetected = true;
           }
         } else {
-          this.watcherExposure = Math.max(0, this.watcherExposure - (this.inCamoZone ? 3.2 : 2.2) * dt);
+          this.watcherExposure = Math.max(0, this.watcherExposure - (this.inCamoZone ? 3.8 : 2.6) * dt);
         }
       }
 
@@ -2183,7 +2183,11 @@
       ctx.fillText(comboLabel, textX, meterY + 2);
 
       ctx.font = "800 9px 'Trebuchet MS', sans-serif";
-      let statusLabel = isSafe ? "SAFE RANGE" : (isRedline ? "⚠ REDLINE!" : (isCaution ? "HIGH RPM!" : "STABILIZING"));
+      const safeMinK = (fw.safeMinRpm / 1000).toFixed(1).replace(".0", "");
+      const safeMaxK = (fw.safeMaxRpm / 1000).toFixed(1).replace(".0", "");
+      let statusLabel = isSafe
+        ? "SAFE " + safeMinK + "-" + safeMaxK + "k"
+        : (isRedline ? "⚠ REDLINE!" : (isCaution ? "HIGH RPM!" : "TARGET " + safeMinK + "-" + safeMaxK + "k"));
       if (isHovered && fw.matched && fw.inOperatingRange) {
         statusLabel = "CLICK/[E] BRAKE";
       }
@@ -2549,6 +2553,18 @@
         const sx = s.x;
         const sy = s.y;
         const hop = Math.abs(Math.sin(s.phase * 2)) * (s.alert > 0.75 ? 6 : 2);
+
+        // Predictable patrol track boundary indicator
+        ctx.save();
+        ctx.strokeStyle = "rgba(255, 217, 61, 0.28)";
+        ctx.lineWidth = 2;
+        ctx.setLineDash([5, 5]);
+        ctx.beginPath();
+        ctx.moveTo(s.baseX - s.span, sy + 2);
+        ctx.lineTo(s.baseX + s.span, sy + 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.restore();
 
         ctx.save();
         ctx.translate(sx, sy - hop);
@@ -5637,8 +5653,8 @@
         }
 
         this.snapNoiseSpike = Math.max(0, this.snapNoiseSpike - dt * 1.4);
-        const dragNoise = this.tachometer.isDragging ? 0.25 : 0;
-        const noiseLevel = clamp(rpmRatio * 0.72 + (revving ? 0.14 : 0) + dragNoise + this.snapNoiseSpike, 0, 1);
+        const dragNoise = this.tachometer.isDragging ? 0.30 : 0;
+        const noiseLevel = clamp(rpmRatio * 0.24 + (revving ? 0.36 : 0) + dragNoise + this.snapNoiseSpike, 0, 1);
         this.lastNoiseLevel = noiseLevel;
 
         const envEvents = this.environment.update(
