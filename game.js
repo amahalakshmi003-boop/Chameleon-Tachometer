@@ -105,15 +105,6 @@
     };
   }
 
-  function lerpColor(hexA, hexB, t) {
-    const a = hexToRgb(hexA);
-    const b = hexToRgb(hexB);
-    const r = Math.round(lerp(a.r, b.r, t));
-    const g = Math.round(lerp(a.g, b.g, t));
-    const bl = Math.round(lerp(a.b, b.b, t));
-    return "rgb(" + r + "," + g + "," + bl + ")";
-  }
-
   function getZoneForRpm(rpm) {
     for (let i = 0; i < SPECTRUM.length; i++) {
       if (rpm <= SPECTRUM[i].maxRpm) {
@@ -723,6 +714,7 @@
       this.x = 260;
       this.y = 400;
       this.scale = 1;
+      this.skinRgb = hexToRgb(SPECTRUM[0].hex);
       this.skinColor = SPECTRUM[0].hex;
       this.targetHex = SPECTRUM[0].hex;
       this.aimX = 640;
@@ -782,12 +774,13 @@
         ? SPECTRUM[Math.floor(time * 8) % SPECTRUM.length].hex
         : zoneHex;
 
-      // Smooth skin color shift
-      if (this.skinColor.startsWith("#")) {
-        this.skinColor = lerpColor(this.skinColor, desired, clamp(dt * 10, 0, 1));
-      } else {
-        this.skinColor = desired;
-      }
+      // Smooth skin color shift without flicker
+      const targetRgb = hexToRgb(desired);
+      const blend = clamp(dt * 10, 0, 1);
+      this.skinRgb.r = lerp(this.skinRgb.r, targetRgb.r, blend);
+      this.skinRgb.g = lerp(this.skinRgb.g, targetRgb.g, blend);
+      this.skinRgb.b = lerp(this.skinRgb.b, targetRgb.b, blend);
+      this.skinColor = "rgb(" + Math.round(this.skinRgb.r) + "," + Math.round(this.skinRgb.g) + "," + Math.round(this.skinRgb.b) + ")";
       this.targetHex = desired;
 
       this.puff = Math.max(0, this.puff - dt * 3.5);
@@ -1610,17 +1603,24 @@
       const tongue = this.chameleon.tongue;
       if (!tongue.active || tongue.hitChecked) return;
 
-      // Check collision near peak extension
-      if (tongue.progress >= 0.85) {
-        tongue.hitChecked = true;
-        const hit = this.bugs.findBugAt(tongue.tipX, tongue.tipY, 26);
-        if (!hit) return;
+      // Check collision along outer extension and at peak
+      const hit = (!tongue.returning && tongue.progress >= 0.35)
+        ? this.bugs.findBugAt(tongue.tipX, tongue.tipY, 24)
+        : null;
 
-        const bug = hit.bug;
+      if (hit || tongue.progress >= 0.88) {
+        const resolvedHit = hit || this.bugs.findBugAt(tongue.tipX, tongue.tipY, 28);
+        if (!resolvedHit && tongue.progress < 0.88) return;
+        tongue.hitChecked = true;
+        if (!resolvedHit) return;
+        tongue.returning = true;
+        tongue.progress = Math.max(tongue.progress, 2 - tongue.progress);
+
+        const bug = resolvedHit.bug;
         const activeZone = this.tachometer.getActiveZone();
 
         if (bug.type === "wasp") {
-          this.bugs.bugs.splice(hit.index, 1);
+          this.bugs.bugs.splice(resolvedHit.index, 1);
           this.bugs.spawnBurst(bug.x, bug.y, "#ff4455", 18);
           this.bugs.addPopup(bug.x, bug.y, "OUCH! -1 LEAF", "#ff5566");
           this.audio.playHazard();
@@ -1630,7 +1630,7 @@
 
         const matched = this.isFever || bug.type === "prism" || bug.spec.id === activeZone.id;
         if (matched) {
-          this.bugs.bugs.splice(hit.index, 1);
+          this.bugs.bugs.splice(resolvedHit.index, 1);
           const earned = bug.points * this.combo;
           this.score += earned;
           this.caughtCount += 1;
