@@ -36,6 +36,17 @@
             <span class="hud-label" id="hud-level-name">EMERALD GATE</span>
             <span id="hud-wave" class="hud-value">LVL 1/5</span>
           </div>
+          <div class="hud-pill network-pill" id="hud-network-pill" title="Flywheel Network Pigment Combinations">
+            <span class="hud-label">NETWORK</span>
+            <span id="hud-network-sync" class="hud-value">0/2</span>
+            <div id="hud-combo-display" class="combo-dots" aria-label="Flywheel color match status"></div>
+          </div>
+          <div class="hud-pill instability-pill" id="hud-instability-pill" title="Mechanical Instability">
+            <span class="hud-label">INSTABILITY</span>
+            <div class="fever-bar-track" aria-hidden="true">
+              <div id="hud-instability-bar" class="instability-bar-fill"></div>
+            </div>
+          </div>
           <div class="hud-pill noise-pill" id="hud-noise-pill">
             <span class="hud-label">NOISE</span>
             <div class="fever-bar-track" aria-hidden="true">
@@ -67,25 +78,30 @@
       <!-- Touch & Mouse Friendly Controls Dock during Play -->
       <div id="play-controls" class="play-controls hidden">
         <div class="color-switch-bar" id="pigment-switch-bar" role="group" aria-label="Pigment Color Switch Buttons">
-          <button class="color-switch-btn active" type="button" data-zone="emerald" title="Shift to Emerald (1)">
-            <span class="cs-dot cs-emerald"></span>
-            <span class="cs-label">EMERALD</span>
+          <button class="color-switch-btn active" type="button" data-zone="green" title="Shift to Green (1)">
+            <span class="cs-dot cs-green"></span>
+            <span class="cs-label">GREEN</span>
             <kbd>1</kbd>
           </button>
-          <button class="color-switch-btn" type="button" data-zone="amber" title="Shift to Amber (2)">
-            <span class="cs-dot cs-amber"></span>
-            <span class="cs-label">AMBER</span>
+          <button class="color-switch-btn" type="button" data-zone="red" title="Shift to Red (2)">
+            <span class="cs-dot cs-red"></span>
+            <span class="cs-label">RED</span>
             <kbd>2</kbd>
           </button>
-          <button class="color-switch-btn" type="button" data-zone="magenta" title="Shift to Magenta (3)">
-            <span class="cs-dot cs-magenta"></span>
-            <span class="cs-label">MAGENTA</span>
+          <button class="color-switch-btn" type="button" data-zone="blue" title="Shift to Blue (3)">
+            <span class="cs-dot cs-blue"></span>
+            <span class="cs-label">BLUE</span>
             <kbd>3</kbd>
           </button>
-          <button class="color-switch-btn" type="button" data-zone="cyan" title="Shift to Cyan (4)">
-            <span class="cs-dot cs-cyan"></span>
-            <span class="cs-label">CYAN</span>
+          <button class="color-switch-btn" type="button" data-zone="yellow" title="Shift to Yellow (4)">
+            <span class="cs-dot cs-yellow"></span>
+            <span class="cs-label">YELLOW</span>
             <kbd>4</kbd>
+          </button>
+          <button class="color-switch-btn" type="button" data-zone="purple" title="Shift to Purple (5)">
+            <span class="cs-dot cs-purple"></span>
+            <span class="cs-label">PURPLE</span>
+            <kbd>5</kbd>
           </button>
         </div>
 
@@ -96,7 +112,7 @@
         </button>
 
         <div class="aim-hint-badge" id="aim-hint-badge">
-          <kbd>WASD</kbd>/<kbd>ARROWS</kbd> MOVE &amp; JUMP &bull; <kbd>E</kbd>/CLICK FLYWHEEL &bull; CLICK BUGS TO SNAP
+          CLICK VINE/<kbd>Q</kbd> SHIFT VINE &bull; CLICK/<kbd>E</kbd> TUNE FLYWHEEL &bull; <kbd>WASD</kbd> MOVE &amp; JUMP
         </div>
       </div>
 
@@ -176,29 +192,30 @@
             </div>
 
             <div class="inst-block">
-              <h3>2. Pigment-Shift Tachometer</h3>
+              <h3>2. Five-Pigment Tachometer</h3>
               <p>
-                <strong>Drag or click the Tachometer dial</strong>, click the <strong>Color-Switch Buttons</strong>
-                (<kbd>1</kbd>–<kbd>4</kbd>), scroll, or hold <kbd>Space</kbd> / <strong>Right-Click</strong> to shift
-                between <span class="tag tag-emerald">Emerald</span> <span class="tag tag-amber">Amber</span>
-                <span class="tag tag-magenta">Magenta</span> <span class="tag tag-cyan">Cyan</span>.
+                <strong>Drag the dial</strong>, click the <strong>Color-Switch Buttons</strong> (<kbd>1</kbd>–<kbd>5</kbd>),
+                or hold <kbd>Space</kbd> to shift between
+                <span class="tag tag-green">Green</span> <span class="tag tag-red">Red</span>
+                <span class="tag tag-blue">Blue</span> <span class="tag tag-yellow">Yellow</span>
+                <span class="tag tag-purple">Purple</span>.
               </p>
             </div>
 
             <div class="inst-block">
-              <h3>3. Flywheel Networks &amp; Snap</h3>
+              <h3>3. Vines &amp; Flywheel Networks</h3>
               <p>
-                <strong>Click any Flywheel</strong> (or press <kbd>E</kbd> nearby) to surge the network, calm
-                <strong>Sound-Sensitive Sentries</strong>, and slow bugs! <strong>Left-Click / Tap</strong> bugs (or
-                press <kbd>F</kbd>) to snap around <strong>Obstacles</strong>.
+                <strong>Click any Vine</strong> (or press <kbd>Q</kbd>) to shift its pigment to match its connected
+                <strong>Flywheel's Target Range</strong>, or click/<kbd>E</kbd> the flywheel when your RPM matches!
+                Wrong pigments raise <strong>Mechanical Instability</strong>.
               </p>
             </div>
 
             <div class="inst-block">
-              <h3>4. Hazards &amp; 5 Levels</h3>
+              <h3>4. Hazards, Bugs &amp; 5 Levels</h3>
               <p>
-                Avoid <strong>Overheating</strong> past 8800 RPM, thorny brambles, and <strong>Shadow Wasps</strong>.
-                Watch hidden <strong>Predator Eyes</strong> and clear all <strong>5 Chromatic Levels</strong>!
+                Snap matching chromatic bugs, avoid <strong>Overheat</strong> (&gt;9200 RPM) and <strong>Shadow Wasps</strong>,
+                keep <strong>Sentries</strong> calm, and sync all flywheels across <strong>5 Levels</strong>!
               </p>
             </div>
           </div>

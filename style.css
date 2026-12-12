@@ -159,6 +159,50 @@ body {
   box-shadow: 0 0 18px rgba(255, 77, 90, 0.55);
 }
 
+.instability-bar-fill {
+  width: 0%;
+  height: 100%;
+  border-radius: var(--radius-pill);
+  background: linear-gradient(90deg, #29b6ff, #ffd93d, #ff4d5a);
+  transition: width 0.14s ease-out;
+}
+
+.instability-pill.danger {
+  border-color: #ff4d5a;
+  box-shadow: 0 0 20px rgba(255, 77, 90, 0.65);
+}
+
+.combo-dots {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.combo-dot {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 2px solid #fff;
+  display: grid;
+  place-items: center;
+  font-size: 9px;
+  font-weight: 900;
+  color: #031912;
+  transition: transform 0.18s ease, box-shadow 0.18s ease;
+}
+
+.combo-dot.match {
+  border-color: #8bffbe;
+  box-shadow: 0 0 10px rgba(34, 240, 125, 0.75);
+  transform: scale(1.1);
+}
+
+.combo-dot.mismatch {
+  border-color: #ff4d5a;
+  box-shadow: 0 0 10px rgba(255, 77, 90, 0.65);
+  color: #fff;
+}
+
 .level-banner {
   position: absolute;
   top: 78px;
@@ -329,10 +373,11 @@ body {
   flex-shrink: 0;
 }
 
-.cs-emerald { background: var(--emerald); box-shadow: 0 0 8px var(--emerald); }
-.cs-amber { background: var(--amber); box-shadow: 0 0 8px var(--amber); }
-.cs-magenta { background: var(--magenta); box-shadow: 0 0 8px var(--magenta); }
-.cs-cyan { background: var(--cyan); box-shadow: 0 0 8px var(--cyan); }
+.cs-green { background: #22f07d; box-shadow: 0 0 8px #22f07d; }
+.cs-red { background: #ff4d5a; box-shadow: 0 0 8px #ff4d5a; }
+.cs-blue { background: #29b6ff; box-shadow: 0 0 8px #29b6ff; }
+.cs-yellow { background: #ffd93d; box-shadow: 0 0 8px #ffd93d; }
+.cs-purple { background: #b85cff; box-shadow: 0 0 8px #b85cff; }
 
 .rev-pedal.locked {
   opacity: 0.48;
@@ -730,10 +775,11 @@ kbd {
   margin: 1px 2px;
 }
 
-.tag-emerald { background: var(--emerald); }
-.tag-amber { background: var(--amber); }
-.tag-magenta { background: var(--magenta); color: #fff; }
-.tag-cyan { background: var(--cyan); }
+.tag-green { background: #22f07d; }
+.tag-red { background: #ff4d5a; color: #fff; }
+.tag-blue { background: #29b6ff; }
+.tag-yellow { background: #ffd93d; }
+.tag-purple { background: #b85cff; color: #fff; }
 
 .modal-actions {
   display: flex;

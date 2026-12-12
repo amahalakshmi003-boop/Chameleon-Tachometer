@@ -2,75 +2,96 @@
  * G0953: Chameleon Tachometer
  * Complete 2D Chromatic Jungle Game — Vanilla HTML5 Canvas & JavaScript
  *
- * Modules:
- *  1. Spectrum, 5-Color Vines & 5-Level Definitions
- *  2. Procedural Web Audio Engine
- *  3. Chromatic Jungle Environment (Background, 5-Color Vines, Interactive Flywheel
- *     Networks, Central Walkway, Platforms, Obstacles, Predator Eyes, Sound Sentries)
- *  4. Interactive Pigment-Shift Tachometer Gauge (Mouse Drag, Wheel, Rev, Presets)
- *  5. Chameleon Character (WASD/Arrows 2D Platforming, Collisions, Elastic Tongue)
- *  6. Bug Manager & Cartoon VFX / Feedback Rings
- *  7. GameApp Controller & Initialization System
+ * Central Mechanic: Five-Pigment Shift Tachometer (Green, Red, Blue, Yellow, Purple)
+ *  - Shift Tachometer RPM & Pigment via Dial Drag, Color-Switch Buttons (1-5), Wheel, or Space
+ *  - Shift Vine Pigment States via Click, Tongue Snap, or [Q]
+ *  - Match Connected Vine Pigments & Tachometer Target Operating Ranges to Mechanical Flywheels
+ *  - Matching combinations accelerate Flywheel Networks & stabilize the jungle;
+ *    incorrect combinations increase Mechanical Instability
  */
 
 (function () {
   "use strict";
 
   /* ========================================================================
-     1. Spectrum, 5-Color Vines & 5-Level Definitions
+     1. Unified Five-Pigment Spectrum & 5-Level Definitions
      ======================================================================== */
 
-  const SPECTRUM = [
+  const PIGMENTS = [
     {
-      id: "emerald",
-      name: "EMERALD",
+      id: "green",
+      name: "GREEN",
       minRpm: 0,
-      maxRpm: 3000,
-      presetRpm: 1800,
+      maxRpm: 2000,
+      presetRpm: 1200,
       hex: "#22f07d",
-      soft: "#8bffbe",
-      dark: "#0a6b37"
+      soft: "#85ffba",
+      dark: "#0c7c41",
+      flower: "#aaffd2"
     },
     {
-      id: "amber",
-      name: "AMBER",
-      minRpm: 3000,
-      maxRpm: 5000,
-      presetRpm: 4000,
-      hex: "#ffbe2e",
-      soft: "#ffe58f",
-      dark: "#8c5b00"
+      id: "red",
+      name: "RED",
+      minRpm: 2000,
+      maxRpm: 4000,
+      presetRpm: 3000,
+      hex: "#ff4d5a",
+      soft: "#ff9ba3",
+      dark: "#911420",
+      flower: "#ffd1d5"
     },
     {
-      id: "magenta",
-      name: "MAGENTA",
-      minRpm: 5000,
-      maxRpm: 7000,
-      presetRpm: 6000,
-      hex: "#ff3db4",
-      soft: "#ff99d8",
-      dark: "#850d57"
+      id: "blue",
+      name: "BLUE",
+      minRpm: 4000,
+      maxRpm: 6000,
+      presetRpm: 5000,
+      hex: "#29b6ff",
+      soft: "#8fe0ff",
+      dark: "#0b5e8f",
+      flower: "#d4f3ff"
     },
     {
-      id: "cyan",
-      name: "CYAN",
-      minRpm: 7000,
-      maxRpm: 8800,
-      presetRpm: 7900,
-      hex: "#18e4ff",
-      soft: "#96f4ff",
-      dark: "#086375"
+      id: "yellow",
+      name: "YELLOW",
+      minRpm: 6000,
+      maxRpm: 7800,
+      presetRpm: 6900,
+      hex: "#ffd93d",
+      soft: "#fff099",
+      dark: "#9e7706",
+      flower: "#fff8cc"
+    },
+    {
+      id: "purple",
+      name: "PURPLE",
+      minRpm: 7800,
+      maxRpm: 9200,
+      presetRpm: 8500,
+      hex: "#b85cff",
+      soft: "#dca8ff",
+      dark: "#5c1b8f",
+      flower: "#f0dbff"
     }
   ];
 
-  // Five chromatic vine colors: Green, Red, Blue, Yellow, Purple
-  const VINE_PALETTE = [
-    { name: "green", main: "#22f07d", light: "#85ffba", dark: "#0c7c41", flower: "#aaffd2" },
-    { name: "red", main: "#ff4d5a", light: "#ff9ba3", dark: "#911420", flower: "#ffd1d5" },
-    { name: "blue", main: "#29b6ff", light: "#8fe0ff", dark: "#0b5e8f", flower: "#d4f3ff" },
-    { name: "yellow", main: "#ffd93d", light: "#fff099", dark: "#9e7706", flower: "#fff8cc" },
-    { name: "purple", main: "#b85cff", light: "#dca8ff", dark: "#5c1b8f", flower: "#f0dbff" }
-  ];
+  function getPigmentById(id) {
+    return PIGMENTS.find((p) => p.id === id) || PIGMENTS[0];
+  }
+
+  function getPigmentIndex(id) {
+    const idx = PIGMENTS.findIndex((p) => p.id === id);
+    return idx >= 0 ? idx : 0;
+  }
+
+  function getZoneForRpm(rpm) {
+    for (let i = 0; i < PIGMENTS.length; i++) {
+      if (rpm <= PIGMENTS[i].maxRpm) {
+        return PIGMENTS[i];
+      }
+    }
+    return PIGMENTS[PIGMENTS.length - 1];
+  }
 
   const LEVELS = [
     {
@@ -91,8 +112,8 @@
         accent: "#22f07d"
       },
       flywheels: [
-        { nx: 0.16, ny: 0.30, rScale: 0.075, teeth: 10, speed: 1.0 },
-        { nx: 0.84, ny: 0.24, rScale: 0.085, teeth: 12, speed: -0.85 }
+        { nx: 0.22, ny: 0.29, rScale: 0.075, teeth: 10, speed: 1.0, targetPigment: "green", initialVine: "red" },
+        { nx: 0.78, ny: 0.24, rScale: 0.082, teeth: 12, speed: -0.9, targetPigment: "blue", initialVine: "yellow" }
       ],
       platforms: [
         { nx: 0.32, ny: 0.48, nw: 0.15, kind: "wood_ledge" },
@@ -106,8 +127,8 @@
         { nx: 0.52, ny: 0.36, span: 0.045, sensitivity: 0.85 }
       ],
       predators: [
-        { nx: 0.28, ny: 0.22, color: "#ffd93d" },
-        { nx: 0.68, ny: 0.20, color: "#22f07d" },
+        { nx: 0.34, ny: 0.21, color: "#ffd93d" },
+        { nx: 0.66, ny: 0.20, color: "#22f07d" },
         { nx: 0.90, ny: 0.50, color: "#ff4d5a" }
       ]
     },
@@ -129,22 +150,22 @@
         accent: "#ff4d5a"
       },
       flywheels: [
-        { nx: 0.18, ny: 0.27, rScale: 0.085, teeth: 12, speed: 1.15 },
-        { nx: 0.34, ny: 0.20, rScale: 0.055, teeth: 8, speed: -1.8 },
-        { nx: 0.83, ny: 0.28, rScale: 0.09, teeth: 14, speed: 0.9 }
+        { nx: 0.18, ny: 0.27, rScale: 0.08, teeth: 12, speed: 1.15, targetPigment: "red", initialVine: "green" },
+        { nx: 0.37, ny: 0.20, rScale: 0.056, teeth: 8, speed: -1.6, targetPigment: "yellow", initialVine: "blue" },
+        { nx: 0.82, ny: 0.27, rScale: 0.084, teeth: 14, speed: 0.95, targetPigment: "purple", initialVine: "red" }
       ],
       platforms: [
         { nx: 0.26, ny: 0.49, nw: 0.14, kind: "mushroom_pad" },
-        { nx: 0.45, ny: 0.34, nw: 0.15, kind: "wood_ledge" },
-        { nx: 0.68, ny: 0.44, nw: 0.16, kind: "moss_stone" }
+        { nx: 0.46, ny: 0.35, nw: 0.15, kind: "wood_ledge" },
+        { nx: 0.68, ny: 0.45, nw: 0.16, kind: "moss_stone" }
       ],
       obstacles: [
         { nx: 0.53, ny: 0.50, nw: 0.036, nh: 0.16, kind: "gear_post" },
         { nx: 0.77, ny: 0.28, nw: 0.042, nh: 0.14, kind: "bramble" }
       ],
       sentries: [
-        { nx: 0.51, ny: 0.34, span: 0.045, sensitivity: 1.0 },
-        { nx: 0.74, ny: 0.44, span: 0.05, sensitivity: 0.95 }
+        { nx: 0.51, ny: 0.35, span: 0.045, sensitivity: 1.0 },
+        { nx: 0.74, ny: 0.45, span: 0.05, sensitivity: 0.95 }
       ],
       predators: [
         { nx: 0.24, ny: 0.37, color: "#ff4d5a" },
@@ -170,9 +191,9 @@
         accent: "#29b6ff"
       },
       flywheels: [
-        { nx: 0.15, ny: 0.29, rScale: 0.08, teeth: 12, speed: 1.25 },
-        { nx: 0.62, ny: 0.21, rScale: 0.072, teeth: 10, speed: -1.3 },
-        { nx: 0.87, ny: 0.23, rScale: 0.085, teeth: 12, speed: 1.1 }
+        { nx: 0.16, ny: 0.28, rScale: 0.078, teeth: 12, speed: 1.25, targetPigment: "blue", initialVine: "purple" },
+        { nx: 0.54, ny: 0.21, rScale: 0.072, teeth: 10, speed: -1.3, targetPigment: "green", initialVine: "red" },
+        { nx: 0.85, ny: 0.23, rScale: 0.082, teeth: 12, speed: 1.1, targetPigment: "yellow", initialVine: "blue" }
       ],
       platforms: [
         { nx: 0.36, ny: 0.46, nw: 0.14, kind: "mushroom_pad" },
@@ -188,8 +209,8 @@
         { nx: 0.64, ny: 0.38, span: 0.045, sensitivity: 1.05 }
       ],
       predators: [
-        { nx: 0.26, ny: 0.20, color: "#29b6ff" },
-        { nx: 0.54, ny: 0.23, color: "#22f07d" },
+        { nx: 0.28, ny: 0.20, color: "#29b6ff" },
+        { nx: 0.68, ny: 0.23, color: "#22f07d" },
         { nx: 0.91, ny: 0.48, color: "#ffd93d" }
       ]
     },
@@ -211,10 +232,10 @@
         accent: "#ffd93d"
       },
       flywheels: [
-        { nx: 0.16, ny: 0.24, rScale: 0.088, teeth: 14, speed: 1.35 },
-        { nx: 0.31, ny: 0.28, rScale: 0.056, teeth: 8, speed: -2.0 },
-        { nx: 0.76, ny: 0.20, rScale: 0.082, teeth: 12, speed: 1.25 },
-        { nx: 0.89, ny: 0.27, rScale: 0.06, teeth: 10, speed: -1.6 }
+        { nx: 0.16, ny: 0.24, rScale: 0.082, teeth: 14, speed: 1.35, targetPigment: "yellow", initialVine: "green" },
+        { nx: 0.34, ny: 0.27, rScale: 0.056, teeth: 8, speed: -1.9, targetPigment: "red", initialVine: "purple" },
+        { nx: 0.72, ny: 0.20, rScale: 0.078, teeth: 12, speed: 1.25, targetPigment: "blue", initialVine: "yellow" },
+        { nx: 0.88, ny: 0.27, rScale: 0.06, teeth: 10, speed: -1.55, targetPigment: "purple", initialVine: "red" }
       ],
       platforms: [
         { nx: 0.36, ny: 0.47, nw: 0.14, kind: "wood_ledge" },
@@ -255,10 +276,10 @@
         accent: "#b85cff"
       },
       flywheels: [
-        { nx: 0.15, ny: 0.24, rScale: 0.09, teeth: 14, speed: 1.5 },
-        { nx: 0.29, ny: 0.19, rScale: 0.056, teeth: 8, speed: -2.2 },
-        { nx: 0.58, ny: 0.18, rScale: 0.068, teeth: 10, speed: 1.4 },
-        { nx: 0.84, ny: 0.24, rScale: 0.09, teeth: 14, speed: -1.45 }
+        { nx: 0.15, ny: 0.24, rScale: 0.082, teeth: 14, speed: 1.45, targetPigment: "purple", initialVine: "blue" },
+        { nx: 0.32, ny: 0.19, rScale: 0.056, teeth: 8, speed: -2.0, targetPigment: "green", initialVine: "yellow" },
+        { nx: 0.58, ny: 0.18, rScale: 0.068, teeth: 10, speed: 1.35, targetPigment: "red", initialVine: "purple" },
+        { nx: 0.84, ny: 0.24, rScale: 0.082, teeth: 14, speed: -1.4, targetPigment: "yellow", initialVine: "green" }
       ],
       platforms: [
         { nx: 0.34, ny: 0.46, nw: 0.14, kind: "mushroom_pad" },
@@ -271,9 +292,9 @@
         { nx: 0.72, ny: 0.51, nw: 0.038, nh: 0.15, kind: "totem" }
       ],
       sentries: [
-        { nx: 0.40, ny: 0.46, span: 0.04, sensitivity: 1.25 },
-        { nx: 0.61, ny: 0.38, span: 0.045, sensitivity: 1.25 },
-        { nx: 0.82, ny: 0.33, span: 0.045, sensitivity: 1.2 }
+        { nx: 0.40, ny: 0.46, span: 0.04, sensitivity: 1.2 },
+        { nx: 0.61, ny: 0.38, span: 0.045, sensitivity: 1.2 },
+        { nx: 0.82, ny: 0.33, span: 0.045, sensitivity: 1.15 }
       ],
       predators: [
         { nx: 0.22, ny: 0.36, color: "#b85cff" },
@@ -285,13 +306,13 @@
   ];
 
   const CONFIG = {
-    IDLE_RPM: 1600,
+    IDLE_RPM: 1200,
     MAX_RPM: 10000,
-    REDLINE_RPM: 8800,
+    REDLINE_RPM: 9200,
     REV_RATE: 4500,
-    COAST_RATE: 2200,
-    HEAT_GAIN_RATE: 0.95,
-    HEAT_COOL_RATE: 0.48,
+    COAST_RATE: 2100,
+    HEAT_GAIN_RATE: 1.0,
+    HEAT_COOL_RATE: 0.5,
     OVERHEAT_DURATION: 1.45,
     MAX_LIVES: 4,
     FEVER_TARGET: 5,
@@ -300,8 +321,8 @@
     JUMP_VEL: -620,
     MUSHROOM_JUMP_VEL: -790,
     MOVE_SPEED: 310,
-    FLYWHEEL_COOLDOWN: 4.2,
-    FLYWHEEL_SURGE: 2.2,
+    FLYWHEEL_COOLDOWN: 3.8,
+    FLYWHEEL_SURGE: 2.4,
     HIGHSCORE_KEY: "g0953_chameleon_tachometer_best",
     INK: "#041812"
   };
@@ -333,13 +354,16 @@
     };
   }
 
-  function getZoneForRpm(rpm) {
-    for (let i = 0; i < SPECTRUM.length; i++) {
-      if (rpm <= SPECTRUM[i].maxRpm) {
-        return SPECTRUM[i];
-      }
-    }
-    return SPECTRUM[SPECTRUM.length - 1];
+  function rgbStr(rgb) {
+    return "rgb(" + Math.round(rgb.r) + "," + Math.round(rgb.g) + "," + Math.round(rgb.b) + ")";
+  }
+
+  function blendRgb(current, targetHex, t) {
+    const target = hexToRgb(targetHex);
+    current.r = lerp(current.r, target.r, t);
+    current.g = lerp(current.g, target.g, t);
+    current.b = lerp(current.b, target.b, t);
+    return rgbStr(current);
   }
 
   function drawRoundRect(ctx, x, y, w, h, r) {
@@ -368,6 +392,15 @@
       }
     }
     return null;
+  }
+
+  function distToSegment(px, py, x1, y1, x2, y2) {
+    const dx = x2 - x1;
+    const dy = y2 - y1;
+    const lenSq = dx * dx + dy * dy;
+    if (lenSq === 0) return Math.hypot(px - x1, py - y1);
+    const t = clamp(((px - x1) * dx + (py - y1) * dy) / lenSq, 0, 1);
+    return Math.hypot(px - (x1 + t * dx), py - (y1 + t * dy));
   }
 
   /* ========================================================================
@@ -469,8 +502,18 @@
     }
 
     playShiftColor(zoneIndex) {
-      const notes = [392, 493.88, 587.33, 783.99];
-      this.playTone(notes[zoneIndex % notes.length], 0.09, "sine", 0.09, notes[zoneIndex % notes.length] * 1.12);
+      const notes = [392, 440, 523.25, 659.25, 783.99];
+      const base = notes[zoneIndex % notes.length];
+      this.playTone(base, 0.1, "sine", 0.1, base * 1.15);
+    }
+
+    playVineShift(matched) {
+      if (matched) {
+        this.playTone(523.25, 0.12, "triangle", 0.11, 783.99);
+        setTimeout(() => this.playTone(783.99, 0.16, "sine", 0.1, 1046.5), 60);
+      } else {
+        this.playTone(340, 0.1, "sine", 0.08, 260);
+      }
     }
 
     playJump(isMushroom) {
@@ -486,11 +529,11 @@
     }
 
     playInvalid() {
-      this.playTone(175, 0.11, "square", 0.06, 130);
+      this.playTone(175, 0.12, "square", 0.07, 120);
     }
 
     playFlywheelSurge() {
-      this.playTone(220, 0.18, "triangle", 0.11, 660);
+      this.playTone(330, 0.18, "triangle", 0.11, 660);
       setTimeout(() => this.playTone(660, 0.22, "sine", 0.1, 990), 70);
     }
 
@@ -536,7 +579,7 @@
   }
 
   /* ========================================================================
-     3. Chromatic Jungle Environment & Interactive Structures
+     3. Chromatic Jungle Environment & Pigment-Linked Flywheel Network
      ======================================================================== */
 
   class JungleEnvironment {
@@ -562,7 +605,10 @@
       this.flywheelSurgeTimer = 0;
       this.flywheelCooldown = 0;
       this.hoveredFlywheelIndex = -1;
+      this.hoveredVineIndex = -1;
+      this.instability = 0; // 0..100 mechanical instability
       this.sentryCooldown = 0;
+
       this.configureLevel(LEVELS[0], 1280, 720);
     }
 
@@ -573,16 +619,23 @@
       this.flywheelSurgeTimer = 0;
       this.flywheelCooldown = 0;
       this.hoveredFlywheelIndex = -1;
-      this.rebuildLayout();
+      this.hoveredVineIndex = -1;
+      this.instability = 12;
+      this.rebuildLayout(true);
     }
 
     resize(w, h) {
+      const preserveVines = this.vines.map((v) => v.pigmentId);
+      const preserveSync = this.flywheels.map((fw) => ({
+        rpmBoost: fw.rpmBoost,
+        overdriveTimer: fw.overdriveTimer
+      }));
       this.width = w;
       this.height = h;
-      this.rebuildLayout();
+      this.rebuildLayout(false, preserveVines, preserveSync);
     }
 
-    rebuildLayout() {
+    rebuildLayout(isFreshLevel, preservedVines, preservedFw) {
       const w = this.width;
       const h = this.height;
       const lvl = this.level;
@@ -599,28 +652,105 @@
           x: (i / (treeCount - 1)) * w + Math.sin(i * 2.7 + lvl.id) * 28,
           width: 44 + (i % 3) * 24,
           canopyR: 54 + (i % 4) * 18,
-          hue: VINE_PALETTE[i % VINE_PALETTE.length].main
+          hue: PIGMENTS[i % PIGMENTS.length].hex
         });
       }
 
+      // Build Mechanical Flywheels first so vines can link directly to them
+      this.flywheels = lvl.flywheels.map((fw, idx) => {
+        const targetSpec = getPigmentById(fw.targetPigment);
+        const prev = preservedFw && preservedFw[idx];
+        return {
+          index: idx,
+          x: Math.round(fw.nx * w),
+          y: Math.round(fw.ny * h),
+          r: Math.max(28, Math.round(Math.min(w, h) * fw.rScale * 1.32)),
+          teeth: fw.teeth,
+          baseSpeed: fw.speed,
+          currentSpeed: fw.speed,
+          angle: idx * 0.6,
+          targetPigment: fw.targetPigment,
+          targetSpec: targetSpec,
+          initialVine: fw.initialVine,
+          connectedPigment: fw.initialVine,
+          matched: false,
+          inOperatingRange: false,
+          overdriveTimer: prev ? prev.overdriveTimer : 0,
+          rpmBoost: prev ? prev.rpmBoost : 1,
+          flashTimer: 0,
+          mismatchTimer: 0
+        };
+      });
+
+      // Build Vines (5 colors: green, red, blue, yellow, purple), linking primary vines to each flywheel
       this.vines = [];
-      const vineCount = Math.max(10, Math.ceil(w / 115));
+      const vineCount = Math.max(8, this.flywheels.length * 2 + 2);
+      const primaryAssigned = new Set();
+
       for (let i = 0; i < vineCount; i++) {
-        const vineColor = VINE_PALETTE[i % VINE_PALETTE.length];
+        let vx = (i + 0.5) * (w / vineCount);
+        let linkedFlywheel = -1;
+        let initialPigmentId = PIGMENTS[i % PIGMENTS.length].id;
+
+        // Assign the closest unassigned vine to each flywheel
+        for (let f = 0; f < this.flywheels.length; f++) {
+          if (!primaryAssigned.has(f)) {
+            const fw = this.flywheels[f];
+            if (Math.abs(vx - fw.x) <= (w / vineCount) * 0.75) {
+              primaryAssigned.add(f);
+              linkedFlywheel = f;
+              initialPigmentId = fw.initialVine;
+              // Position vine slightly beside the flywheel for clear visual link & easy clicking
+              vx = clamp(fw.x + (f % 2 === 0 ? -fw.r * 1.35 : fw.r * 1.35), 46, w - 46);
+              break;
+            }
+          }
+        }
+
+        if (!isFreshLevel && preservedVines && preservedVines[i]) {
+          initialPigmentId = preservedVines[i];
+        }
+
+        const pSpec = getPigmentById(initialPigmentId);
         this.vines.push({
-          x: (i + 0.45) * (w / vineCount),
-          length: h * (0.16 + ((i * 29 + lvl.id * 11) % 24) / 100),
+          index: i,
+          x: vx,
+          length: linkedFlywheel >= 0 ? Math.max(h * 0.28, this.flywheels[linkedFlywheel].y + 18) : h * (0.17 + ((i * 29 + lvl.id * 11) % 18) / 100),
           phase: i * 0.9 + lvl.id * 0.4,
-          speed: 1.05 + (i % 4) * 0.22,
-          palette: vineColor,
-          leaves: 4 + (i % 3)
+          speed: 1.05 + (i % 4) * 0.2,
+          leaves: linkedFlywheel >= 0 ? 6 : 4 + (i % 2),
+          linkedFlywheel: linkedFlywheel,
+          pigmentId: pSpec.id,
+          rgb: hexToRgb(pSpec.hex),
+          lightRgb: hexToRgb(pSpec.soft),
+          flowerRgb: hexToRgb(pSpec.flower),
+          shiftPulse: 0,
+          endX: vx,
+          endY: 160
         });
+      }
+
+      // Ensure every flywheel has a linked vine even on narrow screens
+      for (let f = 0; f < this.flywheels.length; f++) {
+        if (!primaryAssigned.has(f)) {
+          const fw = this.flywheels[f];
+          const v = this.vines[Math.min(this.vines.length - 1, f)];
+          v.linkedFlywheel = f;
+          v.x = clamp(fw.x + (f % 2 === 0 ? -fw.r * 1.25 : fw.r * 1.25), 40, w - 40);
+          v.length = Math.max(h * 0.28, fw.y + 18);
+          const pid = (!isFreshLevel && preservedVines && preservedVines[v.index]) ? preservedVines[v.index] : fw.initialVine;
+          const pSpec = getPigmentById(pid);
+          v.pigmentId = pSpec.id;
+          v.rgb = hexToRgb(pSpec.hex);
+          v.lightRgb = hexToRgb(pSpec.soft);
+          v.flowerRgb = hexToRgb(pSpec.flower);
+        }
       }
 
       this.flowers = [];
       const flowerCount = Math.max(9, Math.ceil(w / 125));
       for (let i = 0; i < flowerCount; i++) {
-        const vp = VINE_PALETTE[i % VINE_PALETTE.length];
+        const vp = PIGMENTS[i % PIGMENTS.length];
         this.flowers.push({
           x: (i + 0.35) * (w / flowerCount),
           y: h - 18 - ((i * 19) % 28),
@@ -633,27 +763,18 @@
 
       if (this.fireflies.length === 0) {
         for (let i = 0; i < 36; i++) {
-          const vp = VINE_PALETTE[i % VINE_PALETTE.length];
+          const vp = PIGMENTS[i % PIGMENTS.length];
           this.fireflies.push({
             x: Math.random() * w,
             y: Math.random() * h * 0.85,
             vx: (Math.random() - 0.5) * 24,
             vy: (Math.random() - 0.5) * 16,
             r: 2 + Math.random() * 2.8,
-            color: vp.light,
+            color: vp.soft,
             phase: Math.random() * Math.PI * 2
           });
         }
       }
-
-      this.flywheels = lvl.flywheels.map((fw, idx) => ({
-        x: Math.round(fw.nx * w),
-        y: Math.round(fw.ny * h),
-        r: Math.max(28, Math.round(Math.min(w, h) * fw.rScale * 1.35)),
-        teeth: fw.teeth,
-        speed: fw.speed,
-        angle: idx * 0.6
-      }));
 
       this.platforms = lvl.platforms.map((pl) => ({
         x: Math.round(pl.nx * w),
@@ -694,6 +815,81 @@
         pulseTimer: 0,
         ringRadius: 0
       }));
+
+      this.syncFlywheelStates();
+    }
+
+    syncFlywheelStates() {
+      for (let f = 0; f < this.flywheels.length; f++) {
+        const fw = this.flywheels[f];
+        const linkedVine = this.vines.find((v) => v.linkedFlywheel === f);
+        if (linkedVine) {
+          fw.connectedPigment = linkedVine.pigmentId;
+          fw.matched = linkedVine.pigmentId === fw.targetPigment;
+        }
+      }
+    }
+
+    getNetworkSummary() {
+      let synced = 0;
+      for (let i = 0; i < this.flywheels.length; i++) {
+        if (this.flywheels[i].matched) synced++;
+      }
+      return {
+        synced: synced,
+        total: this.flywheels.length,
+        allSynced: synced === this.flywheels.length
+      };
+    }
+
+    findVineAt(px, py) {
+      for (let i = 0; i < this.vines.length; i++) {
+        const v = this.vines[i];
+        const d = distToSegment(px, py, v.x, 0, v.endX, v.endY);
+        if (d <= 22) {
+          return { index: i, vine: v };
+        }
+      }
+      return null;
+    }
+
+    findNearestVine(px, py, maxRange) {
+      let best = null;
+      let bestDist = Infinity;
+      for (let i = 0; i < this.vines.length; i++) {
+        const v = this.vines[i];
+        // Prioritize linked vines when equally close
+        const d = distToSegment(px, py, v.x, 0, v.endX, v.endY);
+        const weighted = v.linkedFlywheel >= 0 ? d * 0.85 : d;
+        if (d <= maxRange && weighted < bestDist) {
+          bestDist = weighted;
+          best = { index: i, vine: v };
+        }
+      }
+      return best;
+    }
+
+    shiftVinePigment(vine, newPigmentId) {
+      const changed = vine.pigmentId !== newPigmentId;
+      vine.pigmentId = newPigmentId;
+      vine.shiftPulse = 1;
+
+      this.syncFlywheelStates();
+
+      if (vine.linkedFlywheel >= 0) {
+        const fw = this.flywheels[vine.linkedFlywheel];
+        if (fw.matched) {
+          fw.flashTimer = 1.0;
+          fw.mismatchTimer = 0;
+          this.instability = Math.max(0, this.instability - 16);
+          return { linked: true, matched: true, flywheel: fw, changed: changed };
+        } else {
+          fw.mismatchTimer = 1.0;
+          this.instability = Math.min(100, this.instability + 12);
+          return { linked: true, matched: false, flywheel: fw, changed: changed };
+        }
+      }
+      return { linked: false, matched: false, flywheel: null, changed: changed };
     }
 
     findFlywheelAt(px, py) {
@@ -720,25 +916,47 @@
       return best;
     }
 
-    triggerFlywheelSurge() {
+    engageFlywheel(fw, tachRpm, tachPigmentId) {
       if (this.flywheelCooldown > 0) {
-        return { success: false, reason: "cooldown" };
+        return { status: "cooldown" };
       }
+
+      const inRange = tachRpm >= fw.targetSpec.minRpm && tachRpm <= fw.targetSpec.maxRpm;
+      const pigmentMatch = fw.matched && tachPigmentId === fw.targetPigment;
+
+      if (!fw.matched) {
+        fw.mismatchTimer = 1.0;
+        this.instability = Math.min(100, this.instability + 10);
+        return { status: "wrong_vine", target: fw.targetSpec };
+      }
+
+      if (!inRange || !pigmentMatch) {
+        fw.mismatchTimer = 1.0;
+        this.instability = Math.min(100, this.instability + 10);
+        return { status: "wrong_rpm", target: fw.targetSpec };
+      }
+
+      // Correct pigment + operating range -> Network Overdrive Surge!
+      fw.overdriveTimer = 3.2;
+      fw.flashTimer = 1.2;
       this.flywheelSurgeTimer = CONFIG.FLYWHEEL_SURGE;
       this.flywheelCooldown = CONFIG.FLYWHEEL_COOLDOWN;
+      this.instability = Math.max(0, this.instability - 24);
 
-      // Calm all Sound-Sensitive Sentries with rhythmic flywheel masking
       for (let i = 0; i < this.sentries.length; i++) {
         this.sentries[i].alert = 0;
         this.sentries[i].pulseTimer = 0;
       }
-      return { success: true };
+
+      return { status: "surge", target: fw.targetSpec };
     }
 
-    update(dt, time, rpmRatio, noiseLevel, targetX, targetY) {
+    update(dt, time, tachRpm, tachPigmentId, noiseLevel, targetX, targetY) {
       this.sentryCooldown = Math.max(0, this.sentryCooldown - dt);
       this.flywheelSurgeTimer = Math.max(0, this.flywheelSurgeTimer - dt);
       this.flywheelCooldown = Math.max(0, this.flywheelCooldown - dt);
+
+      const rpmRatio = clamp(tachRpm / CONFIG.MAX_RPM, 0, 1);
 
       for (let i = 0; i < this.fireflies.length; i++) {
         const f = this.fireflies[i];
@@ -751,10 +969,61 @@
         if (f.y > this.height * 0.9) f.y = 20;
       }
 
-      const surgeBoost = this.flywheelSurgeTimer > 0 ? 4.8 : 0;
-      const machineDrive = 0.55 + rpmRatio * 3.1 + surgeBoost;
+      // Smoothly animate vine pigment colors & sway positions
+      const colorBlend = clamp(dt * 8, 0, 1);
+      for (let i = 0; i < this.vines.length; i++) {
+        const v = this.vines[i];
+        const pSpec = getPigmentById(v.pigmentId);
+        blendRgb(v.rgb, pSpec.hex, colorBlend);
+        blendRgb(v.lightRgb, pSpec.soft, colorBlend);
+        blendRgb(v.flowerRgb, pSpec.flower, colorBlend);
+        v.shiftPulse = Math.max(0, v.shiftPulse - dt * 2.4);
+
+        const sway = Math.sin(time * v.speed + v.phase) * 16;
+        v.endX = v.x + sway;
+        v.endY = v.length;
+      }
+
+      // Evaluate Flywheel operating speeds & mechanical instability
+      let mismatchedCount = 0;
+      let matchedCount = 0;
       for (let i = 0; i < this.flywheels.length; i++) {
-        this.flywheels[i].angle += this.flywheels[i].speed * machineDrive * dt;
+        const fw = this.flywheels[i];
+        fw.flashTimer = Math.max(0, fw.flashTimer - dt * 1.4);
+        fw.mismatchTimer = Math.max(0, fw.mismatchTimer - dt * 1.4);
+        fw.overdriveTimer = Math.max(0, fw.overdriveTimer - dt);
+
+        fw.inOperatingRange = tachRpm >= fw.targetSpec.minRpm && tachRpm <= fw.targetSpec.maxRpm;
+
+        let targetSpeed = fw.baseSpeed;
+        if (fw.matched) {
+          matchedCount++;
+          // Matching pigment accelerates flywheel smoothly; operating range adds harmonic boost!
+          const rangeBoost = fw.inOperatingRange ? 1.55 : 1.0;
+          const overdriveBoost = fw.overdriveTimer > 0 ? 1.75 : 1.0;
+          targetSpeed = fw.baseSpeed * (2.2 + rpmRatio * 1.8) * rangeBoost * overdriveBoost;
+        } else {
+          mismatchedCount++;
+          // Mismatched pigment causes erratic sputter speed
+          const stutter = 0.35 + 0.45 * Math.sin(time * 9 + i * 2);
+          targetSpeed = fw.baseSpeed * stutter;
+        }
+
+        fw.currentSpeed = lerp(fw.currentSpeed, targetSpeed, clamp(dt * 4.5, 0, 1));
+        fw.angle += fw.currentSpeed * dt;
+      }
+
+      // Update Mechanical Instability
+      if (mismatchedCount > 0) {
+        this.instability = Math.min(100, this.instability + mismatchedCount * 2.4 * dt);
+      } else if (matchedCount > 0) {
+        this.instability = Math.max(0, this.instability - 6.5 * dt);
+      }
+
+      let overloadTriggered = false;
+      if (this.instability >= 100) {
+        this.instability = 42;
+        overloadTriggered = true;
       }
 
       for (let i = 0; i < this.platforms.length; i++) {
@@ -807,9 +1076,8 @@
 
       this.trackX = targetX;
       this.trackY = targetY;
-      this.currentTime = time;
 
-      return { sentryAlerted: triggeredAlert };
+      return { sentryAlerted: triggeredAlert, overloadTriggered: overloadTriggered };
     }
 
     findObstacleHit(x1, y1, x2, y2) {
@@ -822,7 +1090,7 @@
       return null;
     }
 
-    renderBackground(ctx, time, activeZoneHex, isFever) {
+    renderBackground(ctx, time, activeZoneHex, isFever, isPlaying) {
       const w = this.width;
       const h = this.height;
       const pal = this.level.palette;
@@ -894,8 +1162,9 @@
       }
 
       this.renderPredatorEyes(ctx);
-      this.renderFlywheels(ctx, pal, time);
-      this.renderVines(ctx, time);
+      this.renderVineToFlywheelConduits(ctx, time);
+      this.renderFlywheels(ctx, time, isPlaying);
+      this.renderVines(ctx, time, isPlaying);
       this.renderCentralWalkway(ctx, time, pal);
       this.renderPlatforms(ctx, time);
       this.renderObstacles(ctx);
@@ -955,13 +1224,38 @@
       }
     }
 
-    renderFlywheels(ctx, pal, time) {
+    renderVineToFlywheelConduits(ctx, time) {
+      for (let i = 0; i < this.vines.length; i++) {
+        const v = this.vines[i];
+        if (v.linkedFlywheel < 0) continue;
+        const fw = this.flywheels[v.linkedFlywheel];
+        if (!fw) continue;
+
+        const color = rgbStr(v.rgb);
+        ctx.save();
+        ctx.strokeStyle = color;
+        ctx.lineWidth = fw.matched ? 4 : 2.8;
+        ctx.globalAlpha = fw.matched ? 0.82 : 0.55;
+        ctx.setLineDash([7, 6]);
+        ctx.lineDashOffset = -time * (fw.matched ? 54 : 18);
+        ctx.beginPath();
+        ctx.moveTo(v.endX, v.endY);
+        ctx.quadraticCurveTo((v.endX + fw.x) * 0.5, Math.max(v.endY, fw.y) + 28, fw.x, fw.y);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.restore();
+      }
+    }
+
+    renderFlywheels(ctx, time, isPlaying) {
       const isSurging = this.flywheelSurgeTimer > 0;
       const coolingFrac = this.flywheelCooldown / CONFIG.FLYWHEEL_COOLDOWN;
 
       for (let i = 0; i < this.flywheels.length; i++) {
         const fw = this.flywheels[i];
         const isHovered = this.hoveredFlywheelIndex === i;
+        const jitterX = !fw.matched ? Math.sin(time * 32 + i) * 1.4 : 0;
+        const connSpec = getPigmentById(fw.connectedPigment);
 
         ctx.save();
         ctx.strokeStyle = CONFIG.INK;
@@ -978,15 +1272,16 @@
         ctx.lineTo(fw.x, fw.y);
         ctx.stroke();
 
-        // Drive belt linking adjacent flywheels with kinetic energy pulse when surging
+        // Drive belt linking adjacent flywheels
         if (i + 1 < this.flywheels.length) {
           const next = this.flywheels[i + 1];
           const dist = Math.hypot(next.x - fw.x, next.y - fw.y);
           if (dist < this.width * 0.4) {
-            ctx.strokeStyle = isSurging ? "#ffd93d" : "#2b1e16";
+            const bothMatched = fw.matched && next.matched;
+            ctx.strokeStyle = isSurging ? "#ffd93d" : (bothMatched ? "#85ffba" : "#2b1e16");
             ctx.lineWidth = isSurging ? 5.5 : 4;
             ctx.setLineDash([8, 6]);
-            ctx.lineDashOffset = -time * (isSurging ? 95 : 22);
+            ctx.lineDashOffset = -time * (isSurging ? 95 : (bothMatched ? 48 : 16));
             ctx.beginPath();
             ctx.moveTo(fw.x, fw.y - fw.r * 0.65);
             ctx.lineTo(next.x, next.y - next.r * 0.65);
@@ -998,28 +1293,41 @@
           }
         }
 
-        // Hover / Surge interactive halo
-        if (isHovered || isSurging) {
-          ctx.beginPath();
-          ctx.arc(fw.x, fw.y, fw.r + 12, 0, Math.PI * 2);
-          ctx.strokeStyle = isSurging ? "#ffd93d" : (this.flywheelCooldown > 0 ? "#ff7b7b" : "#18e4ff");
-          ctx.lineWidth = isSurging ? 4 : 3;
-          ctx.stroke();
-        }
+        // Target Operating Range Arc around Flywheel
+        const arcR = fw.r + 13;
+        ctx.beginPath();
+        ctx.arc(fw.x + jitterX, fw.y, arcR, Math.PI * 0.72, Math.PI * 2.28);
+        ctx.strokeStyle = "rgba(255, 255, 255, 0.14)";
+        ctx.lineWidth = 5;
+        ctx.stroke();
 
-        // Cooldown Arc around Flywheel
-        if (this.flywheelCooldown > 0) {
+        ctx.beginPath();
+        ctx.arc(fw.x + jitterX, fw.y, arcR, Math.PI * 0.72, Math.PI * (fw.matched ? 2.28 : 1.35));
+        ctx.strokeStyle = fw.targetSpec.hex;
+        ctx.lineWidth = fw.inOperatingRange ? 6.5 : 4.5;
+        ctx.stroke();
+
+        // Hover / Mismatch / Surge Ring
+        if (isHovered || fw.overdriveTimer > 0 || fw.mismatchTimer > 0) {
           ctx.beginPath();
-          ctx.arc(fw.x, fw.y, fw.r + 7, -Math.PI / 2, -Math.PI / 2 + (1 - coolingFrac) * Math.PI * 2);
-          ctx.strokeStyle = isSurging ? "#ffd93d" : "#22f07d";
+          ctx.arc(fw.x + jitterX, fw.y, fw.r + 19, 0, Math.PI * 2);
+          ctx.strokeStyle = fw.mismatchTimer > 0 ? "#ff4d5a" : (fw.overdriveTimer > 0 ? "#ffd93d" : "#85ffba");
           ctx.lineWidth = 3;
           ctx.stroke();
         }
 
-        ctx.translate(fw.x, fw.y);
+        if (this.flywheelCooldown > 0) {
+          ctx.beginPath();
+          ctx.arc(fw.x + jitterX, fw.y, fw.r + 7, -Math.PI / 2, -Math.PI / 2 + (1 - coolingFrac) * Math.PI * 2);
+          ctx.strokeStyle = "#ffd93d";
+          ctx.lineWidth = 2.5;
+          ctx.stroke();
+        }
+
+        ctx.translate(fw.x + jitterX, fw.y);
         ctx.rotate(fw.angle);
 
-        ctx.fillStyle = isSurging ? "#ffe066" : "#c98b32";
+        ctx.fillStyle = fw.overdriveTimer > 0 ? "#ffe066" : (fw.matched ? "#d99d3b" : "#8c5c26");
         ctx.strokeStyle = CONFIG.INK;
         ctx.lineWidth = 2.5;
         for (let t = 0; t < fw.teeth; t++) {
@@ -1034,7 +1342,7 @@
 
         ctx.beginPath();
         ctx.arc(0, 0, fw.r, 0, Math.PI * 2);
-        ctx.fillStyle = isSurging ? "#e09f2d" : "#b07424";
+        ctx.fillStyle = fw.matched ? "#c98b32" : "#784f22";
         ctx.fill();
         ctx.lineWidth = 3;
         ctx.strokeStyle = CONFIG.INK;
@@ -1042,12 +1350,12 @@
 
         ctx.beginPath();
         ctx.arc(0, 0, fw.r * 0.74, 0, Math.PI * 2);
-        ctx.fillStyle = "rgba(4, 24, 18, 0.85)";
+        ctx.fillStyle = "rgba(4, 24, 18, 0.86)";
         ctx.fill();
         ctx.stroke();
 
-        ctx.strokeStyle = isSurging ? "#fff099" : "#e3a849";
-        ctx.lineWidth = 7;
+        ctx.strokeStyle = fw.matched ? fw.targetSpec.soft : "#b58042";
+        ctx.lineWidth = 6.5;
         for (let s = 0; s < 5; s++) {
           const ang = (s / 5) * Math.PI * 2;
           ctx.beginPath();
@@ -1056,73 +1364,102 @@
           ctx.stroke();
         }
 
-        ctx.fillStyle = "#ffe299";
-        for (let s = 0; s < 5; s++) {
-          const ang = (s / 5) * Math.PI * 2;
-          ctx.beginPath();
-          ctx.arc(Math.cos(ang) * fw.r * 0.87, Math.sin(ang) * fw.r * 0.87, 3.2, 0, Math.PI * 2);
-          ctx.fill();
-        }
-
+        // Center Hub shows Current Connected Vine Pigment
         ctx.beginPath();
-        ctx.arc(0, 0, fw.r * 0.24, 0, Math.PI * 2);
-        ctx.fillStyle = isSurging ? "#ffd93d" : pal.accent;
+        ctx.arc(0, 0, fw.r * 0.27, 0, Math.PI * 2);
+        ctx.fillStyle = connSpec.hex;
         ctx.fill();
         ctx.lineWidth = 3;
         ctx.strokeStyle = CONFIG.INK;
         ctx.stroke();
 
         ctx.beginPath();
-        ctx.arc(0, 0, fw.r * 0.1, 0, Math.PI * 2);
-        ctx.fillStyle = "#fff4cc";
+        ctx.arc(0, 0, fw.r * 0.11, 0, Math.PI * 2);
+        ctx.fillStyle = "#fff";
         ctx.fill();
 
         ctx.restore();
 
-        // Tooltip prompt on hover
-        if (isHovered) {
+        // Clear Combination Status & Target Operating Range Badge below Flywheel
+        if (isPlaying) {
           ctx.save();
-          ctx.font = "900 12px 'Trebuchet MS', sans-serif";
+          const badgeY = fw.y + fw.r + 24;
+          const label = fw.matched
+            ? "✓ " + fw.targetSpec.name + " SYNC"
+            : "✕ " + connSpec.name + " ≠ " + fw.targetSpec.name;
+          const rangeText = (fw.targetSpec.minRpm / 1000).toFixed(1).replace(".0", "") + "–" +
+            (fw.targetSpec.maxRpm / 1000).toFixed(1).replace(".0", "") + "k RPM";
+
+          ctx.font = "900 11px 'Trebuchet MS', sans-serif";
           ctx.textAlign = "center";
-          ctx.fillStyle = this.flywheelCooldown > 0 ? "#ffb3b3" : "#8bffbe";
+          ctx.textBaseline = "middle";
+
+          const pillW = Math.max(108, ctx.measureText(label).width + 18);
+          drawRoundRect(ctx, fw.x - pillW * 0.5, badgeY - 11, pillW, 22, 10);
+          ctx.fillStyle = "rgba(4, 20, 15, 0.88)";
+          ctx.fill();
+          ctx.lineWidth = 2;
+          ctx.strokeStyle = fw.matched ? fw.targetSpec.hex : "#ff4d5a";
+          ctx.stroke();
+
+          ctx.fillStyle = fw.matched ? fw.targetSpec.soft : "#ff9ba3";
+          ctx.fillText(label, fw.x, badgeY);
+
+          ctx.font = "800 10px 'Trebuchet MS', sans-serif";
           ctx.strokeStyle = CONFIG.INK;
           ctx.lineWidth = 3;
-          const msg = this.flywheelCooldown > 0 ? "COOLING..." : "CLICK / [E] SURGE";
-          ctx.strokeText(msg, fw.x, fw.y + fw.r + 24);
-          ctx.fillText(msg, fw.x, fw.y + fw.r + 24);
+          const subMsg = isHovered
+            ? (fw.matched ? (fw.inOperatingRange ? "CLICK / [E] OVERDRIVE" : "SET RPM " + rangeText) : "SHIFT VINE TO " + fw.targetSpec.name)
+            : "TARGET " + rangeText;
+          ctx.strokeText(subMsg, fw.x, badgeY + 19);
+          ctx.fillStyle = fw.inOperatingRange && fw.matched ? "#85ffba" : "#d9efe6";
+          ctx.fillText(subMsg, fw.x, badgeY + 19);
           ctx.restore();
         }
       }
     }
 
-    renderVines(ctx, time) {
+    renderVines(ctx, time, isPlaying) {
       for (let i = 0; i < this.vines.length; i++) {
         const v = this.vines[i];
-        const pal = v.palette;
-        const sway = Math.sin(time * v.speed + v.phase) * 18;
-        const endX = v.x + sway;
-        const endY = v.length;
+        const stemColor = rgbStr(v.rgb);
+        const leafColor = rgbStr(v.lightRgb);
+        const flowerColor = rgbStr(v.flowerRgb);
+        const isHovered = this.hoveredVineIndex === i;
 
         ctx.save();
+
+        if (isHovered || v.shiftPulse > 0.05) {
+          ctx.strokeStyle = "#fff";
+          ctx.lineWidth = 11 + v.shiftPulse * 5;
+          ctx.globalAlpha = isHovered ? 0.55 : v.shiftPulse * 0.65;
+          ctx.lineCap = "round";
+          ctx.beginPath();
+          ctx.moveTo(v.x, -4);
+          ctx.quadraticCurveTo(lerp(v.x, v.endX, 0.45), v.length * 0.5, v.endX, v.endY);
+          ctx.stroke();
+          ctx.globalAlpha = 1;
+        }
+
         ctx.strokeStyle = CONFIG.INK;
-        ctx.lineWidth = 7;
+        ctx.lineWidth = v.linkedFlywheel >= 0 ? 8.5 : 7;
         ctx.lineCap = "round";
         ctx.beginPath();
         ctx.moveTo(v.x, -4);
-        ctx.quadraticCurveTo(v.x + sway * 0.45, v.length * 0.5, endX, endY);
+        ctx.quadraticCurveTo(lerp(v.x, v.endX, 0.45), v.length * 0.5, v.endX, v.endY);
         ctx.stroke();
 
-        ctx.strokeStyle = pal.main;
-        ctx.lineWidth = 3.8;
+        ctx.strokeStyle = stemColor;
+        ctx.lineWidth = v.linkedFlywheel >= 0 ? 4.8 : 3.8;
         ctx.stroke();
 
         for (let l = 1; l <= v.leaves; l++) {
           const frac = l / (v.leaves + 1);
-          const lx = lerp(v.x, endX, frac * frac);
+          const lx = lerp(v.x, v.endX, frac * frac);
           const ly = v.length * frac;
           const dir = l % 2 === 0 ? 1 : -1;
 
-          ctx.fillStyle = pal.light;
+          ctx.fillStyle = leafColor;
           ctx.strokeStyle = CONFIG.INK;
           ctx.lineWidth = 1.8;
           ctx.beginPath();
@@ -1131,18 +1468,30 @@
           ctx.stroke();
         }
 
-        ctx.fillStyle = pal.main;
+        // Chromatic Blossom Bulb at Vine Tip
+        const bulbR = v.linkedFlywheel >= 0 ? 9 : 6.5;
+        ctx.fillStyle = stemColor;
         ctx.strokeStyle = CONFIG.INK;
-        ctx.lineWidth = 2;
+        ctx.lineWidth = 2.2;
         ctx.beginPath();
-        ctx.arc(endX, endY, 6.5, 0, Math.PI * 2);
+        ctx.arc(v.endX, v.endY, bulbR, 0, Math.PI * 2);
         ctx.fill();
         ctx.stroke();
 
-        ctx.fillStyle = pal.flower;
+        ctx.fillStyle = flowerColor;
         ctx.beginPath();
-        ctx.arc(endX - 1.5, endY - 1.5, 2.5, 0, Math.PI * 2);
+        ctx.arc(v.endX - 1.8, v.endY - 1.8, bulbR * 0.4, 0, Math.PI * 2);
         ctx.fill();
+
+        if (isPlaying && isHovered) {
+          ctx.font = "900 11px 'Trebuchet MS', sans-serif";
+          ctx.textAlign = "center";
+          ctx.strokeStyle = CONFIG.INK;
+          ctx.lineWidth = 3;
+          ctx.strokeText("CLICK / [Q] SHIFT VINE", v.endX, v.endY + 20);
+          ctx.fillStyle = "#fff";
+          ctx.fillText("CLICK / [Q] SHIFT VINE", v.endX, v.endY + 20);
+        }
 
         ctx.restore();
       }
@@ -1171,7 +1520,7 @@
         ctx.fill();
         ctx.stroke();
 
-        const bulbColor = VINE_PALETTE[i % VINE_PALETTE.length].main;
+        const bulbColor = PIGMENTS[i % PIGMENTS.length].hex;
         const glow = 0.75 + 0.25 * Math.sin(time * 3 + i);
         ctx.fillStyle = bulbColor;
         ctx.globalAlpha = glow;
@@ -1478,7 +1827,7 @@
         ctx.lineWidth = 1.6;
         for (let p = 0; p < fl.petals; p++) {
           const ang = (p / fl.petals) * Math.PI * 2 + time * 0.15;
-          ctx.fillStyle = fl.palette.main;
+          ctx.fillStyle = fl.palette.hex;
           ctx.beginPath();
           ctx.ellipse(
             Math.cos(ang) * fl.size * 0.54,
@@ -1521,7 +1870,7 @@
   }
 
   /* ========================================================================
-     4. Interactive Pigment-Shift Tachometer Gauge
+     4. Five-Pigment Interactive Tachometer Gauge
      ======================================================================== */
 
   class Tachometer {
@@ -1537,6 +1886,7 @@
       this.cx = 135;
       this.cy = 580;
       this.radius = 90;
+      this.arcRgb = hexToRgb(PIGMENTS[0].hex);
     }
 
     reset() {
@@ -1564,25 +1914,23 @@
       if (this.overheated) return false;
       const startAngle = Math.PI * 0.75;
       const sweep = Math.PI * 1.5;
-      let ang = Math.atan2(py - this.cy, px - this.cx);
-      // Normalize angle into [0, 2*PI) relative to startAngle
+      const ang = Math.atan2(py - this.cy, px - this.cx);
       let rel = ang - startAngle;
       while (rel < 0) rel += Math.PI * 2;
       while (rel >= Math.PI * 2) rel -= Math.PI * 2;
 
-      // Map deadzone at bottom gap cleanly to nearest endpoint
       if (rel > sweep) {
         rel = rel < sweep + (Math.PI * 2 - sweep) * 0.5 ? sweep : 0;
       }
 
-      const ratio = clamp(rel / sweep, 0.08, 0.96);
+      const ratio = clamp(rel / sweep, 0.06, 0.96);
       this.rpm = ratio * CONFIG.MAX_RPM;
       return true;
     }
 
     setZonePreset(zoneId) {
       if (this.overheated) return false;
-      const found = SPECTRUM.find((z) => z.id === zoneId);
+      const found = PIGMENTS.find((z) => z.id === zoneId);
       if (!found) return false;
       this.rpm = found.presetRpm;
       return true;
@@ -1601,9 +1949,8 @@
         if (isRevving) {
           this.rpm = Math.min(CONFIG.MAX_RPM, this.rpm + CONFIG.REV_RATE * dt);
         } else if (!this.isDragging) {
-          // Gentle coast toward current zone anchor if using presets/mouse, or idle when rev released
           if (this.rpm > CONFIG.IDLE_RPM) {
-            this.rpm = Math.max(CONFIG.IDLE_RPM, this.rpm - CONFIG.COAST_RATE * 0.32 * dt);
+            this.rpm = Math.max(CONFIG.IDLE_RPM, this.rpm - CONFIG.COAST_RATE * 0.25 * dt);
           } else if (this.rpm < CONFIG.IDLE_RPM) {
             this.rpm = Math.min(CONFIG.IDLE_RPM, this.rpm + CONFIG.COAST_RATE * 0.8 * dt);
           }
@@ -1628,12 +1975,15 @@
       this.needleVel += (force - this.needleVel * damping) * dt;
       this.needleRpm = clamp(this.needleRpm + this.needleVel * dt, 0, CONFIG.MAX_RPM);
 
+      const zone = this.getActiveZone();
+      blendRgb(this.arcRgb, zone.hex, clamp(dt * 10, 0, 1));
+
       return { triggeredOverheat: false };
     }
 
     nudge(deltaRpm) {
       if (this.overheated) return false;
-      this.rpm = clamp(this.rpm + deltaRpm, 800, CONFIG.MAX_RPM);
+      this.rpm = clamp(this.rpm + deltaRpm, 600, CONFIG.MAX_RPM);
       return true;
     }
 
@@ -1652,6 +2002,7 @@
       const cy = this.cy;
       const r = this.radius;
       const zone = this.getActiveZone();
+      const smoothColor = rgbStr(this.arcRgb);
       const jitter = this.needleRpm > CONFIG.REDLINE_RPM && !this.overheated
         ? Math.sin(time * 55) * 2.2
         : 0;
@@ -1659,11 +2010,10 @@
       ctx.save();
       ctx.translate(cx + jitter, cy + jitter * 0.6);
 
-      // Outer interactive ring highlight on hover/drag
       if (this.isHovered || this.isDragging) {
         ctx.beginPath();
         ctx.arc(0, 0, r + 13, 0, Math.PI * 2);
-        ctx.strokeStyle = this.overheated ? "#ff5555" : "#8bffbe";
+        ctx.strokeStyle = this.overheated ? "#ff5555" : "#85ffba";
         ctx.lineWidth = 2.5;
         ctx.stroke();
       }
@@ -1678,7 +2028,7 @@
       ctx.fill();
 
       ctx.lineWidth = 3.2;
-      ctx.strokeStyle = isFever ? "#ff3db4" : zone.hex;
+      ctx.strokeStyle = isFever ? "#ff3db4" : smoothColor;
       ctx.stroke();
 
       ctx.beginPath();
@@ -1686,21 +2036,23 @@
       ctx.fillStyle = "rgba(3, 20, 15, 0.94)";
       ctx.fill();
 
+      // Five Pigment Zone Arcs
       const arcRadius = r * 0.8;
-      for (let i = 0; i < SPECTRUM.length; i++) {
-        const seg = SPECTRUM[i];
+      for (let i = 0; i < PIGMENTS.length; i++) {
+        const seg = PIGMENTS[i];
         const a0 = this.rpmToAngle(seg.minRpm);
         const a1 = this.rpmToAngle(seg.maxRpm);
         const isCurrent = seg.id === zone.id && !this.overheated;
 
         ctx.beginPath();
         ctx.arc(0, 0, arcRadius, a0 + 0.02, a1 - 0.02);
-        ctx.lineWidth = isCurrent ? r * 0.16 : r * 0.11;
+        ctx.lineWidth = isCurrent ? r * 0.17 : r * 0.11;
         ctx.strokeStyle = seg.hex;
-        ctx.globalAlpha = isCurrent ? 1 : 0.42;
+        ctx.globalAlpha = isCurrent ? 1 : 0.44;
         ctx.stroke();
       }
 
+      // Redline Arc
       ctx.beginPath();
       ctx.arc(0, 0, arcRadius, this.rpmToAngle(CONFIG.REDLINE_RPM) + 0.02, this.rpmToAngle(CONFIG.MAX_RPM));
       ctx.lineWidth = r * 0.14;
@@ -1751,18 +2103,17 @@
       ctx.lineTo(-r * 0.14, 3.5);
       ctx.closePath();
       ctx.fillStyle = this.overheated ? "#ff5555" : "#fff5d6";
-      ctx.shadowColor = zone.hex;
+      ctx.shadowColor = smoothColor;
       ctx.shadowBlur = 10;
       ctx.fill();
 
-      // Interactive drag knob at dial rim
       if (this.isHovered || this.isDragging) {
         ctx.beginPath();
         ctx.arc(r * 0.8, 0, 6.5, 0, Math.PI * 2);
         ctx.fillStyle = "#fff";
         ctx.fill();
         ctx.lineWidth = 2;
-        ctx.strokeStyle = zone.hex;
+        ctx.strokeStyle = smoothColor;
         ctx.stroke();
       }
       ctx.restore();
@@ -1772,7 +2123,7 @@
       ctx.fillStyle = "#164e39";
       ctx.fill();
       ctx.lineWidth = 2.5;
-      ctx.strokeStyle = zone.hex;
+      ctx.strokeStyle = smoothColor;
       ctx.stroke();
 
       if (this.heat > 0.01 || this.overheated) {
@@ -1785,7 +2136,7 @@
       }
 
       if (this.isHovered && !this.isDragging) {
-        ctx.fillStyle = "#8bffbe";
+        ctx.fillStyle = "#85ffba";
         ctx.font = "900 10px 'Trebuchet MS', sans-serif";
         ctx.fillText("DRAG DIAL", 0, -r - 16);
       }
@@ -1818,9 +2169,9 @@
       this.squashX = 1;
       this.squashY = 1;
 
-      this.skinRgb = hexToRgb(SPECTRUM[0].hex);
-      this.skinColor = SPECTRUM[0].hex;
-      this.targetHex = SPECTRUM[0].hex;
+      this.skinRgb = hexToRgb(PIGMENTS[0].hex);
+      this.skinColor = PIGMENTS[0].hex;
+      this.targetHex = PIGMENTS[0].hex;
       this.aimX = 640;
       this.aimY = 260;
       this.mouthX = 296;
@@ -1950,7 +2301,6 @@
         this.vy += CONFIG.GRAVITY * dt;
       }
 
-      // Horizontal move + solid obstacle collision
       this.x = clamp(this.x + this.vx * dt, this.minX, this.maxX);
       for (let i = 0; i < environment.obstacles.length; i++) {
         const ob = environment.obstacles[i];
@@ -1972,11 +2322,9 @@
         }
       }
 
-      // Vertical move + platform/walkway/obstacle-top collisions
       this.feetY += this.vy * dt;
       let landed = false;
 
-      // Check elevated Jungle Platforms (one-way from above)
       if (this.vy >= 0 && this.dropThroughTimer <= 0) {
         for (let i = 0; i < environment.platforms.length; i++) {
           const pl = environment.platforms[i];
@@ -2003,7 +2351,6 @@
         }
       }
 
-      // Check standing on top of solid Obstacles (totem / gear_post)
       if (!landed && this.vy >= 0) {
         for (let i = 0; i < environment.obstacles.length; i++) {
           const ob = environment.obstacles[i];
@@ -2024,14 +2371,12 @@
         }
       }
 
-      // Check Central Jungle Walkway
       if (!landed && this.vy >= 0 && this.feetY >= environment.walkwayY) {
         this.feetY = environment.walkwayY;
         this.vy = 0;
         landed = true;
       }
 
-      // Prevent jumping above top of screen
       if (this.feetY - bodyH < 24) {
         this.feetY = 24 + bodyH;
         if (this.vy < 0) this.vy = 0;
@@ -2048,7 +2393,6 @@
         this.jumpsLeft = 2;
       }
 
-      // Recover squash-and-stretch smoothly
       this.squashX = lerp(this.squashX, 1, clamp(dt * 12, 0, 1));
       this.squashY = lerp(this.squashY, 1, clamp(dt * 12, 0, 1));
 
@@ -2057,15 +2401,10 @@
 
     updateVisuals(dt, zoneHex, isFever, time) {
       const desired = isFever
-        ? SPECTRUM[Math.floor(time * 8) % SPECTRUM.length].hex
+        ? PIGMENTS[Math.floor(time * 8) % PIGMENTS.length].hex
         : zoneHex;
 
-      const targetRgb = hexToRgb(desired);
-      const blend = clamp(dt * 10, 0, 1);
-      this.skinRgb.r = lerp(this.skinRgb.r, targetRgb.r, blend);
-      this.skinRgb.g = lerp(this.skinRgb.g, targetRgb.g, blend);
-      this.skinRgb.b = lerp(this.skinRgb.b, targetRgb.b, blend);
-      this.skinColor = "rgb(" + Math.round(this.skinRgb.r) + "," + Math.round(this.skinRgb.g) + "," + Math.round(this.skinRgb.b) + ")";
+      this.skinColor = blendRgb(this.skinRgb, desired, clamp(dt * 10, 0, 1));
       this.targetHex = desired;
 
       this.puff = Math.max(0, this.puff - dt * 3.5);
@@ -2143,7 +2482,6 @@
       ctx.strokeStyle = CONFIG.INK;
       ctx.lineWidth = 3;
 
-      // Coiled Spiral Tail
       ctx.save();
       ctx.translate(-52, 8);
       ctx.lineCap = "round";
@@ -2284,7 +2622,7 @@
     spawnBug(w, h, levelId) {
       const roll = Math.random();
       let type = "standard";
-      const spec = SPECTRUM[Math.floor(Math.random() * SPECTRUM.length)];
+      const spec = PIGMENTS[Math.floor(Math.random() * PIGMENTS.length)];
 
       if (levelId >= 2 && roll < 0.14) {
         type = "wasp";
@@ -2295,7 +2633,7 @@
       const minY = Math.max(88, h * 0.14);
       const maxY = Math.min(h - 125, h * 0.62);
       const startY = minY + Math.random() * Math.max(60, maxY - minY);
-      const baseSpeed = 84 + levelId * 15 + Math.random() * 44;
+      const baseSpeed = 82 + levelId * 14 + Math.random() * 42;
 
       this.bugs.push({
         id: Math.random(),
@@ -2304,12 +2642,12 @@
         x: w + 42,
         y: startY,
         baseY: startY,
-        vx: -(type === "prism" ? baseSpeed * 1.18 : (spec.id === "cyan" ? baseSpeed * 1.18 : baseSpeed)),
+        vx: -(type === "prism" ? baseSpeed * 1.18 : (spec.id === "purple" ? baseSpeed * 1.18 : baseSpeed)),
         radius: type === "prism" ? 23 : (type === "wasp" ? 20 : 21),
         amp: type === "wasp" ? 26 : 14 + Math.random() * 24,
         freq: 2 + Math.random() * 2.4,
         phase: Math.random() * Math.PI * 2,
-        points: type === "prism" ? 400 : (100 + SPECTRUM.indexOf(spec) * 50)
+        points: type === "prism" ? 400 : (100 + getPigmentIndex(spec.id) * 40)
       });
     }
 
@@ -2355,13 +2693,13 @@
 
     update(dt, w, h, levelId, startledTimer, surgeSlowActive, onEscape) {
       this.spawnTimer -= dt;
-      const interval = Math.max(0.72, 1.85 - levelId * 0.14);
+      const interval = Math.max(0.75, 1.9 - levelId * 0.14);
       if (this.spawnTimer <= 0) {
         this.spawnBug(w, h, levelId);
         this.spawnTimer = interval * (0.75 + Math.random() * 0.5);
       }
 
-      const speedMult = surgeSlowActive ? 0.55 : (startledTimer > 0 ? 1.45 : 1);
+      const speedMult = surgeSlowActive ? 0.52 : (startledTimer > 0 ? 1.42 : 1);
       for (let i = this.bugs.length - 1; i >= 0; i--) {
         const b = this.bugs[i];
         b.phase += dt * b.freq;
@@ -2485,7 +2823,7 @@
           ctx.fill();
         } else {
           const color = b.type === "prism"
-            ? SPECTRUM[Math.floor(time * 7) % SPECTRUM.length].hex
+            ? PIGMENTS[Math.floor(time * 7) % PIGMENTS.length].hex
             : b.spec.hex;
           const soft = b.type === "prism" ? "#ffffff" : b.spec.soft;
 
@@ -2614,6 +2952,10 @@
       this.elFeverPill = document.getElementById("hud-fever-pill");
       this.elWave = document.getElementById("hud-wave");
       this.elLevelName = document.getElementById("hud-level-name");
+      this.elNetworkSync = document.getElementById("hud-network-sync");
+      this.elComboDisplay = document.getElementById("hud-combo-display");
+      this.elInstabilityBar = document.getElementById("hud-instability-bar");
+      this.elInstabilityPill = document.getElementById("hud-instability-pill");
       this.elNoiseBar = document.getElementById("hud-noise-bar");
       this.elNoisePill = document.getElementById("hud-noise-pill");
       this.elLives = document.getElementById("hud-lives");
@@ -2774,7 +3116,6 @@
         });
       });
 
-      // Clickable Color-Switch Buttons
       document.querySelectorAll("#pigment-switch-bar .color-switch-btn").forEach((btn) => {
         btn.addEventListener("pointerdown", (e) => e.stopPropagation());
         btn.addEventListener("click", (e) => {
@@ -2831,18 +3172,22 @@
         if (firstPress && (code === "KeyW" || code === "ArrowUp")) {
           if (this.chameleon.requestJump()) {
             this.audio.playJump(false);
-            this.bugs.spawnBurst(this.chameleon.x, this.chameleon.feetY, "#8bffbe", 6);
+            this.bugs.spawnBurst(this.chameleon.x, this.chameleon.feetY, "#85ffba", 6);
           }
         } else if (firstPress && (code === "KeyS" || code === "ArrowDown")) {
           this.chameleon.requestDropDown(this.environment.walkwayY);
         } else if (firstPress && code === "Digit1") {
-          this.shiftPigmentZone("emerald");
+          this.shiftPigmentZone("green");
         } else if (firstPress && code === "Digit2") {
-          this.shiftPigmentZone("amber");
+          this.shiftPigmentZone("red");
         } else if (firstPress && code === "Digit3") {
-          this.shiftPigmentZone("magenta");
+          this.shiftPigmentZone("blue");
         } else if (firstPress && code === "Digit4") {
-          this.shiftPigmentZone("cyan");
+          this.shiftPigmentZone("yellow");
+        } else if (firstPress && code === "Digit5") {
+          this.shiftPigmentZone("purple");
+        } else if (firstPress && (code === "KeyQ" || code === "KeyV")) {
+          this.tryShiftNearbyVine();
         } else if (firstPress && code === "KeyE") {
           this.tryInteractNearbyFlywheel();
         } else if (firstPress && (code === "KeyF" || code === "Enter")) {
@@ -2874,12 +3219,14 @@
         this.tachometer.isHovered = this.tachometer.containsPoint(px, py);
         const fwHit = this.environment.findFlywheelAt(px, py);
         this.environment.hoveredFlywheelIndex = fwHit ? fwHit.index : -1;
+        const vineHit = (!fwHit && !this.tachometer.isHovered) ? this.environment.findVineAt(px, py) : null;
+        this.environment.hoveredVineIndex = vineHit ? vineHit.index : -1;
 
         if (this.tachometer.isDragging) {
           this.canvas.style.cursor = "grabbing";
         } else if (this.tachometer.isHovered) {
           this.canvas.style.cursor = "grab";
-        } else if (fwHit) {
+        } else if (fwHit || vineHit) {
           this.canvas.style.cursor = "pointer";
         } else {
           this.canvas.style.cursor = "crosshair";
@@ -2890,6 +3237,7 @@
         this.pointerInside = false;
         this.tachometer.isHovered = false;
         this.environment.hoveredFlywheelIndex = -1;
+        this.environment.hoveredVineIndex = -1;
       });
 
       this.canvas.addEventListener("contextmenu", (e) => {
@@ -2912,7 +3260,7 @@
           return;
         }
 
-        // 1. Direct Mouse Interaction on Pigment-Shift Tachometer Dial
+        // 1. Mouse Drag/Click on Pigment-Shift Tachometer Dial
         if (this.tachometer.containsPoint(px, py)) {
           if (this.tachometer.overheated) {
             this.triggerInvalidFeedback(px, py - 24, "OVERHEATED!");
@@ -2920,20 +3268,28 @@
           }
           this.tachometer.isDragging = true;
           this.tachometer.setRpmFromPointer(px, py);
-          this.bugs.spawnRing(this.tachometer.cx, this.tachometer.cy, this.tachometer.getActiveZone().hex, this.tachometer.radius + 26);
-          this.audio.playShiftColor(SPECTRUM.indexOf(this.tachometer.getActiveZone()));
+          const z = this.tachometer.getActiveZone();
+          this.bugs.spawnRing(this.tachometer.cx, this.tachometer.cy, z.hex, this.tachometer.radius + 26);
+          this.audio.playShiftColor(getPigmentIndex(z.id));
           this.updateColorSwitchUI();
           return;
         }
 
-        // 2. Direct Mouse Interaction on Mechanical Flywheel Networks
+        // 2. Click on Mechanical Flywheel to Engage/Tune Network
         const fwHit = this.environment.findFlywheelAt(px, py);
         if (fwHit) {
           this.activateFlywheelNetwork(fwHit.flywheel);
           return;
         }
 
-        // 3. Otherwise Snap Chameleon's Tongue toward Target
+        // 3. Click on Vine to Shift Vine Pigment State
+        const vineHit = this.environment.findVineAt(px, py);
+        if (vineHit) {
+          this.applyPigmentToVine(vineHit.vine);
+          return;
+        }
+
+        // 4. Otherwise Snap Chameleon's Tongue
         this.chameleon.aimX = px;
         this.chameleon.aimY = py;
         this.fireTongueAt(px, py);
@@ -2970,12 +3326,70 @@
         this.triggerInvalidFeedback(this.tachometer.cx, this.tachometer.cy - this.tachometer.radius - 12, "COOLING DOWN!");
         return;
       }
-      const idx = SPECTRUM.findIndex((z) => z.id === zoneId);
-      const spec = SPECTRUM[Math.max(0, idx)];
-      this.audio.playShiftColor(Math.max(0, idx));
+      const idx = getPigmentIndex(zoneId);
+      const spec = PIGMENTS[idx];
+      this.audio.playShiftColor(idx);
       this.bugs.spawnRing(this.chameleon.x, this.chameleon.y, spec.hex, 66);
       this.bugs.spawnRing(this.tachometer.cx, this.tachometer.cy, spec.hex, this.tachometer.radius + 22);
       this.updateColorSwitchUI();
+    }
+
+    tryShiftNearbyVine() {
+      const near = this.environment.findNearestVine(this.chameleon.x, this.chameleon.y - 40, 250);
+      if (!near) {
+        this.triggerInvalidFeedback(this.chameleon.x, this.chameleon.y - 54, "MOVE CLOSER TO A VINE");
+        return;
+      }
+      this.applyPigmentToVine(near.vine);
+    }
+
+    applyPigmentToVine(vine) {
+      if (this.tachometer.overheated) {
+        this.triggerInvalidFeedback(vine.endX, vine.endY, "DIAL OVERHEATED!");
+        return;
+      }
+      const activeZone = this.tachometer.getActiveZone();
+      const res = this.environment.shiftVinePigment(vine, activeZone.id);
+
+      this.bugs.spawnBurst(vine.endX, vine.endY, activeZone.hex, 12);
+      this.bugs.spawnRing(vine.endX, vine.endY, activeZone.hex, 48);
+
+      if (res.linked) {
+        if (res.matched) {
+          this.score += res.changed ? 150 : 25;
+          this.audio.playVineShift(true);
+          this.bugs.spawnBurst(res.flywheel.x, res.flywheel.y, activeZone.hex, 16);
+          this.bugs.spawnRing(res.flywheel.x, res.flywheel.y, activeZone.hex, res.flywheel.r + 34);
+          this.bugs.addPopup(
+            res.flywheel.x,
+            res.flywheel.y - res.flywheel.r - 12,
+            "✓ " + activeZone.name + " SYNC! +150",
+            activeZone.soft
+          );
+          if (this.environment.getNetworkSummary().allSynced) {
+            this.bugs.addPopup(this.viewWidth * 0.5, 110, "ALL FLYWHEELS HARMONIZED!", "#85ffba");
+          }
+          this.checkLevelCompletion();
+        } else {
+          this.audio.playVineShift(false);
+          this.bugs.spawnRing(res.flywheel.x, res.flywheel.y, "#ff4d5a", res.flywheel.r + 28);
+          this.bugs.addPopup(
+            res.flywheel.x,
+            res.flywheel.y - res.flywheel.r - 12,
+            "✕ NEED " + res.flywheel.targetSpec.name + "!",
+            "#ff9ba3"
+          );
+        }
+      } else {
+        this.audio.playShiftColor(getPigmentIndex(activeZone.id));
+        this.bugs.addPopup(vine.endX, vine.endY - 12, activeZone.name + " VINE!", activeZone.soft);
+      }
+
+      if (this.score > this.highScore) {
+        this.highScore = this.score;
+        this.saveHighScore(this.highScore);
+      }
+      this.updateHUD();
     }
 
     tryInteractNearbyFlywheel() {
@@ -2988,12 +3402,28 @@
     }
 
     activateFlywheelNetwork(fw) {
-      const res = this.environment.triggerFlywheelSurge();
-      if (!res.success) {
+      const zone = this.tachometer.getActiveZone();
+      const res = this.environment.engageFlywheel(fw, this.tachometer.needleRpm, zone.id);
+
+      if (res.status === "cooldown") {
         this.triggerInvalidFeedback(fw.x, fw.y + fw.r + 12, "RECHARGING!");
         return;
       }
-      this.score += 50;
+      if (res.status === "wrong_vine") {
+        this.triggerInvalidFeedback(fw.x, fw.y - fw.r - 12, "SHIFT VINE TO " + res.target.name + "!");
+        this.updateHUD();
+        return;
+      }
+      if (res.status === "wrong_rpm") {
+        const minK = (res.target.minRpm / 1000).toFixed(1).replace(".0", "");
+        const maxK = (res.target.maxRpm / 1000).toFixed(1).replace(".0", "");
+        this.triggerInvalidFeedback(fw.x, fw.y - fw.r - 12, "SET DIAL " + res.target.name + " (" + minK + "-" + maxK + "k)");
+        this.updateHUD();
+        return;
+      }
+
+      this.score += 180;
+      this.levelCatches += 1;
       if (this.score > this.highScore) {
         this.highScore = this.score;
         this.saveHighScore(this.highScore);
@@ -3004,8 +3434,9 @@
         this.bugs.spawnBurst(wheel.x, wheel.y, "#ffd93d", 14);
         this.bugs.spawnRing(wheel.x, wheel.y, "#ffd93d", wheel.r + 36);
       });
-      this.bugs.addPopup(fw.x, fw.y - fw.r - 12, "FLYWHEEL SURGE! +50", "#ffd93d");
+      this.bugs.addPopup(fw.x, fw.y - fw.r - 12, "NETWORK OVERDRIVE! +180", "#ffd93d");
       this.updateHUD();
+      this.checkLevelCompletion();
     }
 
     setState(nextState) {
@@ -3115,7 +3546,7 @@
     }
 
     fireTongueAt(tx, ty) {
-      if (this.chameleon.tongue.active) return; // Prevent double-firing mid-snap
+      if (this.chameleon.tongue.active) return;
       const zone = this.tachometer.getActiveZone();
       const color = this.isFever ? "#ff66cc" : zone.hex;
       if (this.chameleon.shootTongue(tx, ty, color)) {
@@ -3124,11 +3555,26 @@
       }
     }
 
+    checkLevelCompletion() {
+      const currentLvl = LEVELS[this.currentLevelIndex];
+      const net = this.environment.getNetworkSummary();
+      if (net.allSynced && this.levelCatches >= currentLvl.targetCatches) {
+        if (this.currentLevelIndex + 1 < LEVELS.length) {
+          this.audio.playLevelUp();
+          this.bugs.bugs = [];
+          this.loadLevel(this.currentLevelIndex + 1);
+        } else {
+          this.audio.playLevelUp();
+          this.triggerEndScreen(true);
+        }
+      }
+    }
+
     evaluateTongueHit() {
       const tongue = this.chameleon.tongue;
       if (!tongue.active || tongue.hitChecked) return;
 
-      // 1. Check solid obstacle deflection
+      // 1. Obstacle deflection
       if (!tongue.returning && tongue.progress >= 0.14) {
         const obsHit = this.environment.findObstacleHit(
           this.chameleon.mouthX,
@@ -3149,7 +3595,7 @@
         }
       }
 
-      // 2. Check snapping onto a flywheel hub to activate flywheel network
+      // 2. Snap onto a Flywheel hub
       if (!tongue.returning && tongue.progress >= 0.3) {
         const fwHit = this.environment.findFlywheelAt(tongue.tipX, tongue.tipY);
         if (fwHit) {
@@ -3161,7 +3607,19 @@
         }
       }
 
-      // 3. Check bug capture
+      // 3. Snap onto a Vine to shift its pigment state
+      if (!tongue.returning && tongue.progress >= 0.3) {
+        const vineHit = this.environment.findVineAt(tongue.tipX, tongue.tipY);
+        if (vineHit) {
+          tongue.hitChecked = true;
+          tongue.returning = true;
+          tongue.progress = Math.max(tongue.progress, 2 - tongue.progress);
+          this.applyPigmentToVine(vineHit.vine);
+          return;
+        }
+      }
+
+      // 4. Bug capture
       const hit = (!tongue.returning && tongue.progress >= 0.32)
         ? this.bugs.findBugAt(tongue.tipX, tongue.tipY, 24)
         : null;
@@ -3222,18 +3680,7 @@
             this.saveHighScore(this.highScore);
           }
 
-          const currentLvl = LEVELS[this.currentLevelIndex];
-          if (this.levelCatches >= currentLvl.targetCatches) {
-            if (this.currentLevelIndex + 1 < LEVELS.length) {
-              this.audio.playLevelUp();
-              this.bugs.bugs = [];
-              this.loadLevel(this.currentLevelIndex + 1);
-            } else {
-              this.audio.playLevelUp();
-              this.triggerEndScreen(true);
-              return;
-            }
-          }
+          this.checkLevelCompletion();
         } else {
           this.combo = 1;
           this.bugs.spawnBurst(bug.x, bug.y, "#a7d7c5", 6);
@@ -3278,11 +3725,28 @@
 
     updateHUD(noiseLevel) {
       const lvl = LEVELS[this.currentLevelIndex];
+      const net = this.environment.getNetworkSummary();
       this.elScore.textContent = String(this.score);
       this.elCombo.textContent = "x" + this.combo;
       this.elComboPill.classList.toggle("hot", this.combo >= 4);
       this.elLevelName.textContent = lvl.shortName;
       this.elWave.textContent = "LVL " + lvl.id + "/5";
+
+      this.elNetworkSync.textContent = net.synced + "/" + net.total;
+      let dotsHtml = "";
+      for (let i = 0; i < this.environment.flywheels.length; i++) {
+        const fw = this.environment.flywheels[i];
+        const cls = fw.matched ? "match" : "mismatch";
+        const bg = fw.targetSpec.hex;
+        const sym = fw.matched ? "✓" : "✕";
+        dotsHtml += '<span class="combo-dot ' + cls + '" style="background:' + bg + '" title="' +
+          (fw.matched ? fw.targetSpec.name + " Synced" : "Needs " + fw.targetSpec.name) + '">' + sym + "</span>";
+      }
+      this.elComboDisplay.innerHTML = dotsHtml;
+
+      const inst = clamp(this.environment.instability, 0, 100);
+      this.elInstabilityBar.style.width = Math.round(inst) + "%";
+      this.elInstabilityPill.classList.toggle("danger", inst >= 70);
 
       const feverPct = this.isFever
         ? (this.feverTimer / CONFIG.FEVER_DURATION) * 100
@@ -3342,7 +3806,8 @@
         const envEvents = this.environment.update(
           dt,
           this.elapsed,
-          rpmRatio,
+          this.tachometer.needleRpm,
+          activeZone.id,
           noiseLevel,
           this.chameleon.x,
           this.chameleon.y
@@ -3353,6 +3818,13 @@
           this.audio.playSentryAlert();
           this.bugs.addPopup(this.chameleon.x + 20, this.chameleon.y - 68, "SENTRY ALERT!", "#ff4d5a");
         }
+
+        if (envEvents.overloadTriggered) {
+          this.audio.playOverheat();
+          this.bugs.addPopup(this.viewWidth * 0.5, 130, "INSTABILITY OVERLOAD! -1 LEAF", "#ff4d5a");
+          this.loseLife();
+        }
+
         this.startledTimer = Math.max(0, this.startledTimer - dt);
 
         if (this.isFever) {
@@ -3365,7 +3837,7 @@
 
         this.chameleon.updatePhysics(dt, this.getWalkwayMoveDir(), this.environment, {
           onLand: (lx, ly) => {
-            this.bugs.spawnBurst(lx, ly, "#8bffbe", 5);
+            this.bugs.spawnBurst(lx, ly, "#85ffba", 5);
           },
           onMushroomBounce: (mx, my) => {
             this.audio.playJump(true);
@@ -3404,20 +3876,36 @@
         this.audio.updateRpmHum(this.tachometer.needleRpm, true, revving);
         this.shakeTimer = Math.max(0, this.shakeTimer - dt);
       } else {
-        const demoRpm = 2200 + Math.sin(this.elapsed * 0.9) * 1800 + 1800;
+        const demoRpm = 2400 + Math.sin(this.elapsed * 0.9) * 2100 + 2100;
         this.tachometer.rpm = demoRpm;
         this.tachometer.needleRpm = lerp(this.tachometer.needleRpm, demoRpm, dt * 4);
         const demoRatio = clamp(this.tachometer.needleRpm / CONFIG.MAX_RPM, 0, 1);
+        const demoZone = this.tachometer.getActiveZone();
         this.chameleon.aimX = this.viewWidth * 0.68 + Math.cos(this.elapsed) * 90;
         this.chameleon.aimY = this.viewHeight * 0.40 + Math.sin(this.elapsed * 1.4) * 60;
-        this.environment.update(dt, this.elapsed, demoRatio, demoRatio * 0.4, this.chameleon.aimX, this.chameleon.aimY);
-        this.chameleon.updateVisuals(dt, this.tachometer.getActiveZone().hex, false, this.elapsed);
+        this.environment.update(
+          dt,
+          this.elapsed,
+          this.tachometer.needleRpm,
+          demoZone.id,
+          demoRatio * 0.4,
+          this.chameleon.aimX,
+          this.chameleon.aimY
+        );
+        this.chameleon.updateVisuals(dt, demoZone.hex, false, this.elapsed);
       }
     }
 
     renderAimReticle(ctx, zoneHex) {
       if (this.state !== GAME_STATES.PLAYING || !this.pointerInside) return;
-      if (this.tachometer.isHovered || this.tachometer.isDragging || this.environment.hoveredFlywheelIndex >= 0) return;
+      if (
+        this.tachometer.isHovered ||
+        this.tachometer.isDragging ||
+        this.environment.hoveredFlywheelIndex >= 0 ||
+        this.environment.hoveredVineIndex >= 0
+      ) {
+        return;
+      }
 
       const obsHit = this.environment.findObstacleHit(
         this.chameleon.mouthX,
@@ -3460,16 +3948,20 @@
     render() {
       const ctx = this.ctx;
       const zone = this.tachometer.getActiveZone();
+      const isPlaying = this.state === GAME_STATES.PLAYING;
 
       ctx.save();
-      if (this.shakeTimer > 0 && this.state === GAME_STATES.PLAYING) {
-        const mag = this.shakeTimer * 18;
-        ctx.translate((Math.random() - 0.5) * mag, (Math.random() - 0.5) * mag);
+      const instabilityShake = isPlaying && this.environment.instability > 75
+        ? ((this.environment.instability - 75) / 25) * 2.5
+        : 0;
+      const totalMag = (this.shakeTimer > 0 && isPlaying ? this.shakeTimer * 18 : 0) + instabilityShake;
+      if (totalMag > 0) {
+        ctx.translate((Math.random() - 0.5) * totalMag, (Math.random() - 0.5) * totalMag);
       }
 
-      this.environment.renderBackground(ctx, this.elapsed, zone.hex, this.isFever);
+      this.environment.renderBackground(ctx, this.elapsed, zone.hex, this.isFever, isPlaying);
 
-      if (this.state === GAME_STATES.PLAYING || this.state === GAME_STATES.PAUSED || this.state === GAME_STATES.GAMEOVER) {
+      if (isPlaying || this.state === GAME_STATES.PAUSED || this.state === GAME_STATES.GAMEOVER) {
         this.bugs.render(ctx, this.elapsed, zone.id, this.isFever);
       }
 
