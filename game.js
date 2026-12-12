@@ -5221,10 +5221,22 @@
         this.setState(GAME_STATES.LEVEL_SELECT);
         return;
       }
-      this.bugs.bugs = [];
+      this.bugs.reset();
       this.tachometer.reset();
+      this.keys.clear();
+      this.mouseRev = false;
+      this.pedalRev = false;
+      this.isFever = false;
+      this.feverCharge = 0;
+      this.feverTimer = 0;
+      this.startledTimer = 0;
+      this.snapNoiseSpike = 0;
+      this.redlineBeepTimer = 0;
+      this.brambleCooldown = 0;
+      this.lives = Math.min(CONFIG.MAX_LIVES, this.lives + 1);
       this.loadLevel(this.lastCompletedLevelIndex + 1);
       this.setState(GAME_STATES.PLAYING);
+      this.lastTime = performance.now();
     }
 
     areWinConditionsMet() {
