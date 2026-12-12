@@ -422,6 +422,30 @@ body {
   margin-top: 2px;
 }
 
+.l4-meters-box {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding-top: 4px;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.detect-bar-fill {
+  width: 0%;
+  height: 100%;
+  border-radius: var(--radius-pill);
+  background: linear-gradient(90deg, #b85cff, #ffd93d, #ff4d5a);
+  transition: width 0.1s linear;
+}
+
+.adj-badge {
+  color: var(--amber);
+}
+
+.adj-badge.low {
+  color: #ff4d5a;
+}
+
 .fever-bar-fill {
   width: 0%;
   height: 100%;

@@ -221,46 +221,52 @@
     },
     {
       id: 4,
-      name: "Amber Sun-Gear Ruins",
-      shortName: "AMBER RUINS",
-      targetCatches: 9,
+      name: "Silent Jungle",
+      shortName: "SILENT JUNGLE",
+      isSilentLevel: true,
+      showWalkway: true,
+      coupledFlywheels: true,
+      separateNetworks: true,
+      activeWatchers: true,
+      camouflageZones: true,
+      availablePigments: ["green", "red", "blue", "yellow", "purple"],
+      maxAdjustments: 18,
+      timeLimit: 38,
+      requiredStableTime: 8,
+      speedPressure: 330,
+      instabilityMultiplier: 1.5,
+      targetCatches: 99,
       palette: {
-        skyTop: "#2b1d07",
-        skyMid: "#57390e",
-        skyBot: "#2b210b",
-        hillFar: "#422c0c",
-        hillNear: "#2c1e09",
-        trunk: "#1f1507",
-        rayColor: "rgba(255, 220, 110, 0.13)",
-        walkwayWood: "#8f6229",
+        skyTop: "#1f1606",
+        skyMid: "#3b280b",
+        skyBot: "#1c1709",
+        hillFar: "#2e2009",
+        hillNear: "#1f1506",
+        trunk: "#171005",
+        rayColor: "rgba(255, 220, 110, 0.12)",
+        walkwayWood: "#7a5324",
         walkwayTrim: "#ffd93d",
         accent: "#ffd93d"
       },
       flywheels: [
-        { nx: 0.16, ny: 0.24, rScale: 0.082, teeth: 14, speed: 1.35, targetPigment: "yellow", initialVine: "green" },
-        { nx: 0.34, ny: 0.27, rScale: 0.056, teeth: 8, speed: -1.9, targetPigment: "red", initialVine: "purple" },
-        { nx: 0.72, ny: 0.20, rScale: 0.078, teeth: 12, speed: 1.25, targetPigment: "blue", initialVine: "yellow" },
-        { nx: 0.88, ny: 0.27, rScale: 0.06, teeth: 10, speed: -1.55, targetPigment: "purple", initialVine: "red" }
+        { nx: 0.16, ny: 0.25, rScale: 0.068, teeth: 12, speed: 1.3, targetPigment: "yellow", initialVine: "green" },
+        { nx: 0.39, ny: 0.22, rScale: 0.064, teeth: 10, speed: -1.4, targetPigment: "red", initialVine: "purple" },
+        { nx: 0.62, ny: 0.22, rScale: 0.064, teeth: 10, speed: 1.3, targetPigment: "blue", initialVine: "yellow" },
+        { nx: 0.85, ny: 0.25, rScale: 0.068, teeth: 12, speed: -1.35, targetPigment: "purple", initialVine: "red" }
       ],
       platforms: [
-        { nx: 0.36, ny: 0.47, nw: 0.14, kind: "wood_ledge" },
-        { nx: 0.56, ny: 0.39, nw: 0.16, kind: "moss_stone" },
-        { nx: 0.78, ny: 0.46, nw: 0.14, kind: "mushroom_pad" }
+        { nx: 0.14, ny: 0.48, nw: 0.13, kind: "wood_ledge" },
+        { nx: 0.43, ny: 0.46, nw: 0.14, kind: "moss_stone" },
+        { nx: 0.73, ny: 0.48, nw: 0.13, kind: "mushroom_pad" }
       ],
-      obstacles: [
-        { nx: 0.47, ny: 0.50, nw: 0.038, nh: 0.16, kind: "gear_post" },
-        { nx: 0.65, ny: 0.22, nw: 0.04, nh: 0.14, kind: "bramble" },
-        { nx: 0.74, ny: 0.52, nw: 0.038, nh: 0.14, kind: "totem" }
-      ],
+      obstacles: [],
       sentries: [
-        { nx: 0.42, ny: 0.47, span: 0.04, sensitivity: 1.15 },
-        { nx: 0.63, ny: 0.39, span: 0.045, sensitivity: 1.15 },
-        { nx: 0.84, ny: 0.46, span: 0.04, sensitivity: 1.1 }
+        { nx: 0.30, ny: "walkway", span: 0.15, sensitivity: 1.1, wakeOnFullAlert: true },
+        { nx: 0.70, ny: "walkway", span: 0.15, sensitivity: 1.1, wakeOnFullAlert: true }
       ],
       predators: [
-        { nx: 0.20, ny: 0.38, color: "#ffd93d" },
-        { nx: 0.53, ny: 0.20, color: "#ff4d5a" },
-        { nx: 0.88, ny: 0.48, color: "#29b6ff" }
+        { nx: 0.28, ny: 0.11, color: "#ffd93d", watcher: true, initialSection: 0, cycleOffset: 0 },
+        { nx: 0.72, ny: 0.11, color: "#b85cff", watcher: true, initialSection: 2, cycleOffset: 3.2 }
       ]
     },
     {
@@ -611,6 +617,30 @@
         }
       }
 
+      // Build Temporary Camouflage Zones (Level 4+)
+      this.camoZones = [];
+      if (lvl.camouflageZones) {
+        const slots = [0.20, 0.50, 0.80];
+        this.camoZones.push({
+          slotIndex: 0,
+          slots: slots,
+          x: Math.round(w * slots[0]),
+          y: this.walkwayY,
+          halfW: Math.max(54, Math.round(w * 0.068)),
+          timer: 5.5,
+          duration: 5.5
+        });
+        this.camoZones.push({
+          slotIndex: 2,
+          slots: slots,
+          x: Math.round(w * slots[2]),
+          y: this.walkwayY,
+          halfW: Math.max(54, Math.round(w * 0.068)),
+          timer: 3.2,
+          duration: 5.5
+        });
+      }
+
       this.flowers = [];
       this.fireflies = [];
       this.flywheels = [];
@@ -630,6 +660,8 @@
       this.instability = 0; // 0..100 mechanical instability
       this.watcherExposure = 0; // 0..1 predator detection buildup
       this.vineBridges = [];
+      this.camoZones = [];
+      this.inCamoZone = false;
       this.sentryCooldown = 0;
 
       this.configureLevel(LEVELS[0], 1280, 720);
@@ -645,6 +677,7 @@
       this.hoveredVineIndex = -1;
       this.instability = 12;
       this.watcherExposure = 0;
+      this.inCamoZone = false;
       this.rebuildLayout(true);
     }
 
@@ -719,10 +752,10 @@
         };
       });
 
-      // Build Vines — L1: 1 simple vine; L2: 2 separate lanes; L3: interconnected vine pathways; L4-5: full network
+      // Build Vines — L1: 1 simple; L2: 2 lanes; L3: 6 interconnected; L4: 4 separate control networks; L5: full
       this.vines = [];
       this.vineBridges = [];
-      const vineCount = lvl.simpleVineNetwork ? 1 : (lvl.twoVineLanes ? 2 : (lvl.interconnectedVines ? 6 : Math.max(8, this.flywheels.length * 2 + 2)));
+      const vineCount = lvl.simpleVineNetwork ? 1 : (lvl.twoVineLanes ? 2 : (lvl.interconnectedVines ? 6 : (lvl.separateNetworks ? this.flywheels.length : Math.max(8, this.flywheels.length * 2 + 2))));
       const primaryAssigned = new Set();
 
       for (let i = 0; i < vineCount; i++) {
@@ -730,7 +763,14 @@
         let linkedFlywheel = -1;
         let initialPigmentId = PIGMENTS[i % PIGMENTS.length].id;
 
-        if (lvl.interconnectedVines) {
+        if (lvl.separateNetworks) {
+          const fwIdx = i % this.flywheels.length;
+          const fw = this.flywheels[fwIdx];
+          linkedFlywheel = fwIdx;
+          primaryAssigned.add(fwIdx);
+          initialPigmentId = fw.initialVine;
+          vx = clamp(fw.x + (fwIdx % 2 === 0 ? -fw.r * 1.15 : fw.r * 1.15), 40, w - 40);
+        } else if (lvl.interconnectedVines) {
           // Pair vines (0,1 -> FW0), (2,3 -> FW1), (4,5 -> FW2) as interconnected vine pathways
           const fwIdx = Math.floor(i / 2) % this.flywheels.length;
           const fw = this.flywheels[fwIdx];
@@ -802,6 +842,30 @@
         for (let i = 0; i < this.vines.length - 1; i++) {
           this.vineBridges.push({ a: i, b: i + 1 });
         }
+      }
+
+      // Build Temporary Camouflage Zones (Level 4+)
+      this.camoZones = [];
+      if (lvl.camouflageZones) {
+        const slots = [0.20, 0.50, 0.80];
+        this.camoZones.push({
+          slotIndex: 0,
+          slots: slots,
+          x: Math.round(w * slots[0]),
+          y: this.walkwayY,
+          halfW: Math.max(54, Math.round(w * 0.068)),
+          timer: 5.5,
+          duration: 5.5
+        });
+        this.camoZones.push({
+          slotIndex: 2,
+          slots: slots,
+          x: Math.round(w * slots[2]),
+          y: this.walkwayY,
+          halfW: Math.max(54, Math.round(w * 0.068)),
+          timer: 3.2,
+          duration: 5.5
+        });
       }
 
       this.flowers = [];
@@ -1209,21 +1273,37 @@
         }
       }
 
+      // Update Temporary Camouflage Zones & check if player is concealed
+      this.inCamoZone = false;
+      for (let i = 0; i < this.camoZones.length; i++) {
+        const cz = this.camoZones[i];
+        cz.timer -= dt;
+        if (cz.timer <= 0) {
+          cz.slotIndex = (cz.slotIndex + 1) % cz.slots.length;
+          cz.x = Math.round(this.width * cz.slots[cz.slotIndex]);
+          cz.timer = cz.duration;
+        }
+        if (Math.abs(targetX - cz.x) <= cz.halfW && targetY >= this.walkwayY - 110) {
+          this.inCamoZone = true;
+        }
+      }
+
       let predatorDetected = false;
       if (this.level.activeWatchers) {
-        if (exposedThisFrame) {
+        if (exposedThisFrame && !this.inCamoZone) {
           this.watcherExposure = Math.min(1, this.watcherExposure + 1.55 * dt);
           if (this.watcherExposure >= 1) {
             predatorDetected = true;
           }
         } else {
-          this.watcherExposure = Math.max(0, this.watcherExposure - 2.2 * dt);
+          this.watcherExposure = Math.max(0, this.watcherExposure - (this.inCamoZone ? 3.2 : 2.2) * dt);
         }
       }
 
       let triggeredAlert = false;
       let sentryWoken = false;
-      const effectiveNoise = this.flywheelSurgeTimer > 0 ? noiseLevel * 0.15 : noiseLevel;
+      const camoMuffle = this.inCamoZone ? 0.42 : 1.0;
+      const effectiveNoise = (this.flywheelSurgeTimer > 0 ? noiseLevel * 0.15 : noiseLevel) * camoMuffle;
       for (let i = 0; i < this.sentries.length; i++) {
         const s = this.sentries[i];
         s.phase += dt * 1.15;
@@ -1383,6 +1463,9 @@
       this.renderFlywheels(ctx, time, isPlaying);
       this.renderVines(ctx, time, isPlaying);
       this.renderCentralWalkway(ctx, time, pal);
+      if (isPlaying && this.camoZones.length > 0) {
+        this.renderCamoZones(ctx, time);
+      }
       this.renderPlatforms(ctx, time);
       this.renderObstacles(ctx);
       this.renderSentries(ctx, time);
@@ -1895,6 +1978,43 @@
           ctx.fillText("CLICK / [Q] SHIFT VINE", v.endX, v.endY + 20);
         }
 
+        ctx.restore();
+      }
+    }
+
+    renderCamoZones(ctx, time) {
+      for (let i = 0; i < this.camoZones.length; i++) {
+        const cz = this.camoZones[i];
+        const fading = cz.timer < 1.5;
+        const alpha = fading ? (0.35 + 0.45 * Math.sin(time * 16)) : 0.85;
+        const zx = cz.x - cz.halfW;
+        const zy = cz.y - 76;
+        const zw = cz.halfW * 2;
+        const zh = 78;
+
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        const grad = ctx.createLinearGradient(0, zy, 0, cz.y);
+        grad.addColorStop(0, "rgba(34, 240, 125, 0.04)");
+        grad.addColorStop(1, "rgba(24, 228, 255, 0.32)");
+        ctx.fillStyle = grad;
+        drawRoundRect(ctx, zx, zy, zw, zh, 14);
+        ctx.fill();
+
+        ctx.strokeStyle = fading ? "#ffd93d" : "#22f07d";
+        ctx.lineWidth = 2.5;
+        ctx.setLineDash([6, 5]);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        ctx.font = "900 10px 'Trebuchet MS', sans-serif";
+        ctx.textAlign = "center";
+        ctx.strokeStyle = CONFIG.INK;
+        ctx.lineWidth = 3;
+        const lbl = "CAMO ZONE " + cz.timer.toFixed(1) + "s";
+        ctx.strokeText(lbl, cz.x, zy - 8);
+        ctx.fillStyle = fading ? "#ffe58f" : "#85ffba";
+        ctx.fillText(lbl, cz.x, zy - 8);
         ctx.restore();
       }
     }
@@ -2872,7 +2992,7 @@
       }
     }
 
-    render(ctx, time, rpmRatio, isOverheated) {
+    render(ctx, time, rpmRatio, isOverheated, isStealthed) {
       const x = this.x;
       const y = this.y;
       const s = this.scale;
@@ -2916,6 +3036,9 @@
       const stepBob = this.onGround ? Math.abs(Math.sin(this.walkPhase)) * 3 * s : 0;
 
       ctx.save();
+      if (isStealthed) {
+        ctx.globalAlpha = 0.56;
+      }
       ctx.translate(x + vibrate, y + breath * 0.4 - stepBob);
       ctx.scale(s * this.facing * this.squashX, s * this.squashY);
       ctx.strokeStyle = CONFIG.INK;
@@ -3427,6 +3550,12 @@
       this.elL2HoldText = document.getElementById("l2-hold-text");
       this.elL2HoldBar = document.getElementById("l2-hold-bar");
       this.elL2SentryState = document.getElementById("l2-sentry-state");
+      this.elL4MetersBox = document.getElementById("l4-meters-box");
+      this.elL4SoundText = document.getElementById("l4-sound-text");
+      this.elL4SoundBar = document.getElementById("l4-sound-bar");
+      this.elL4DetectText = document.getElementById("l4-detect-text");
+      this.elL4DetectBar = document.getElementById("l4-detect-bar");
+      this.elL4AdjText = document.getElementById("l4-adj-text");
 
       this.audio = new AudioEngine();
       this.environment = new JungleEnvironment();
@@ -3454,6 +3583,9 @@
       this.level1SafeTimer = 0;
       this.level2Countdown = 32;
       this.level2StableHold = 0;
+      this.adjustmentsLeft = Infinity;
+      this.dragStartZoneId = null;
+      this.lastNoiseLevel = 0;
       this.bannerTimer = 0;
       this.startledTimer = 0;
       this.snapNoiseSpike = 0;
@@ -3735,6 +3867,7 @@
             return;
           }
           this.tachometer.isDragging = true;
+          this.dragStartZoneId = this.tachometer.getActiveZone().id;
           this.tachometer.setRpmFromPointer(px, py);
           const z = this.tachometer.getActiveZone();
           this.bugs.spawnRing(this.tachometer.cx, this.tachometer.cy, z.hex, this.tachometer.radius + 26);
@@ -3767,7 +3900,16 @@
         if (e.button === 2) {
           this.mouseRev = false;
         }
-        this.tachometer.isDragging = false;
+        if (this.tachometer.isDragging) {
+          this.tachometer.isDragging = false;
+          const endZoneId = this.tachometer.getActiveZone().id;
+          if (this.dragStartZoneId && endZoneId !== this.dragStartZoneId) {
+            if (!this.consumeAdjustment(this.tachometer.cx, this.tachometer.cy - this.tachometer.radius - 12)) {
+              this.tachometer.setZonePreset(this.dragStartZoneId);
+            }
+          }
+          this.dragStartZoneId = null;
+        }
       });
 
       this.canvas.addEventListener("wheel", (e) => {
@@ -3798,7 +3940,21 @@
       }
     }
 
+    consumeAdjustment(x, y) {
+      if (!Number.isFinite(this.adjustmentsLeft)) return true;
+      if (this.adjustmentsLeft <= 0) {
+        this.triggerInvalidFeedback(x, y, "NO ADJUSTMENTS LEFT!");
+        return false;
+      }
+      this.adjustmentsLeft -= 1;
+      return true;
+    }
+
     shiftPigmentZone(zoneId) {
+      const currentZoneId = this.tachometer.getActiveZone().id;
+      if (zoneId !== currentZoneId && !this.consumeAdjustment(this.tachometer.cx, this.tachometer.cy - this.tachometer.radius - 12)) {
+        return;
+      }
       const res = this.tachometer.setZonePreset(zoneId);
       if (!res.ok) {
         const msg = res.reason === "locked" ? "UNLOCKS IN LVL 2+!" : "COOLING DOWN!";
@@ -3829,6 +3985,9 @@
         return;
       }
       const activeZone = this.tachometer.getActiveZone();
+      if (vine.pigmentId !== activeZone.id && !this.consumeAdjustment(vine.endX, vine.endY)) {
+        return;
+      }
       const res = this.environment.shiftVinePigment(vine, activeZone.id);
       this.emitAdjustmentSound(0.36, vine.endX, vine.endY);
 
@@ -3903,6 +4062,9 @@
         return;
       }
 
+      if (!this.consumeAdjustment(fw.x, fw.y - fw.r - 12)) {
+        return;
+      }
       this.score += 180;
       this.levelCatches += 1;
       if (this.score > this.highScore) {
@@ -3991,6 +4153,8 @@
       this.level1SafeTimer = 0;
       this.level2Countdown = lvl.timeLimit || 32;
       this.level2StableHold = 0;
+      this.adjustmentsLeft = typeof lvl.maxAdjustments === "number" ? lvl.maxAdjustments : Infinity;
+      this.dragStartZoneId = null;
       this.tachometer.setAllowedPigments(lvl.availablePigments);
       this.environment.configureLevel(lvl, this.viewWidth, this.viewHeight);
       this.chameleon.setLayout(
@@ -4068,9 +4232,10 @@
         return;
       }
 
-      if (currentLvl.isTwinChallenge || currentLvl.isWatchersLevel) {
+      if (currentLvl.isTwinChallenge || currentLvl.isWatchersLevel || currentLvl.isSilentLevel) {
         if (this.level2StableHold >= currentLvl.requiredStableTime) {
-          const bonus = (currentLvl.isWatchersLevel ? 600 : 450) + Math.round(Math.max(0, this.level2Countdown) * 10);
+          const base = currentLvl.isSilentLevel ? 800 : (currentLvl.isWatchersLevel ? 600 : 450);
+          const bonus = base + Math.round(Math.max(0, this.level2Countdown) * 10);
           this.score += bonus;
           if (this.score > this.highScore) {
             this.highScore = this.score;
@@ -4078,8 +4243,10 @@
           }
           this.audio.playLevelUp();
           this.bugs.bugs = [];
-          const msg = currentLvl.isWatchersLevel ? "WATCHERS EVADED! +" : "TWIN VINES STABILIZED! +";
-          this.bugs.addPopup(this.viewWidth * 0.5, 110, msg + bonus, "#8fe0ff");
+          const msg = currentLvl.isSilentLevel
+            ? "SILENT JUNGLE MASTERED! +"
+            : (currentLvl.isWatchersLevel ? "WATCHERS EVADED! +" : "TWIN VINES STABILIZED! +");
+          this.bugs.addPopup(this.viewWidth * 0.5, 110, msg + bonus, "#ffd93d");
           this.loadLevel(this.currentLevelIndex + 1);
         }
         return;
@@ -4293,7 +4460,7 @@
     updateLevel2Card() {
       if (!this.level2Card) return;
       const lvl = LEVELS[this.currentLevelIndex];
-      const visible = this.state === GAME_STATES.PLAYING && Boolean(lvl.isTwinChallenge || lvl.isWatchersLevel);
+      const visible = this.state === GAME_STATES.PLAYING && Boolean(lvl.isTwinChallenge || lvl.isWatchersLevel || lvl.isSilentLevel);
       this.level2Card.classList.toggle("hidden", !visible);
       if (!visible) return;
 
@@ -4302,8 +4469,41 @@
       this.elL2HoldBar.style.width = Math.round(clamp(this.level2StableHold / lvl.requiredStableTime, 0, 1) * 100) + "%";
 
       this.elL2SentryState.classList.remove("sentry-calm", "sentry-warn", "sentry-danger");
+      if (this.elL4MetersBox) {
+        this.elL4MetersBox.classList.toggle("hidden", !lvl.isSilentLevel);
+      }
 
-      if (lvl.isWatchersLevel) {
+      if (lvl.isSilentLevel) {
+        this.elL2Badge.textContent = "SILENT JUNGLE";
+        this.elL2Title.textContent = "4 Networks • Stealth & Timing";
+        this.elL2HoldLabel.textContent = "All 4 Stable";
+        this.elL2ThreatLabel.textContent = "Camo Status";
+        this.elL2Tip.textContent = "Use temporary Camo Zones to hide from Watchers & muffle noise!";
+
+        if (this.environment.inCamoZone) {
+          this.elL2SentryState.textContent = "HIDDEN (MUFFLED)";
+          this.elL2SentryState.classList.add("sentry-calm");
+        } else {
+          const ws = this.environment.getWatcherStatusSummary();
+          this.elL2SentryState.textContent = ws.observing ? "EXPOSED!" : (ws.warning ? "AIMING!" : "VISIBLE");
+          this.elL2SentryState.classList.add(ws.observing ? "sentry-danger" : (ws.warning ? "sentry-warn" : "sentry-calm"));
+        }
+
+        let peakAlert = 0;
+        for (let i = 0; i < this.environment.sentries.length; i++) {
+          if (this.environment.sentries[i].alert > peakAlert) peakAlert = this.environment.sentries[i].alert;
+        }
+        const soundPct = Math.round(clamp(Math.max(peakAlert, this.lastNoiseLevel), 0, 1) * 100);
+        const detectPct = Math.round(clamp(this.environment.watcherExposure, 0, 1) * 100);
+        if (this.elL4SoundText) this.elL4SoundText.textContent = soundPct + "%";
+        if (this.elL4SoundBar) this.elL4SoundBar.style.width = soundPct + "%";
+        if (this.elL4DetectText) this.elL4DetectText.textContent = detectPct + "%";
+        if (this.elL4DetectBar) this.elL4DetectBar.style.width = detectPct + "%";
+        if (this.elL4AdjText) {
+          this.elL4AdjText.textContent = String(this.adjustmentsLeft);
+          this.elL4AdjText.classList.toggle("low", this.adjustmentsLeft <= 4);
+        }
+      } else if (lvl.isWatchersLevel) {
         this.elL2Badge.textContent = "CAMOUFLAGE WATCHERS";
         this.elL2Title.textContent = "Regulate 3 Coupled Flywheels";
         this.elL2HoldLabel.textContent = "All 3 Stable";
@@ -4436,6 +4636,7 @@
         this.snapNoiseSpike = Math.max(0, this.snapNoiseSpike - dt * 1.4);
         const dragNoise = this.tachometer.isDragging ? 0.25 : 0;
         const noiseLevel = clamp(rpmRatio * 0.72 + (revving ? 0.14 : 0) + dragNoise + this.snapNoiseSpike, 0, 1);
+        this.lastNoiseLevel = noiseLevel;
 
         const envEvents = this.environment.update(
           dt,
@@ -4564,8 +4765,8 @@
           }
         }
 
-        // Level 2 & Level 3: Timed Coupled Flywheel Stability Challenges
-        if ((currentLvl.isTwinChallenge || currentLvl.isWatchersLevel) && this.environment.flywheels.length >= 2) {
+        // Level 2, Level 3 & Level 4: Timed Coupled Flywheel Stability Challenges
+        if ((currentLvl.isTwinChallenge || currentLvl.isWatchersLevel || currentLvl.isSilentLevel) && this.environment.flywheels.length >= 2) {
           this.level2Countdown -= dt;
           let allStable = true;
           for (let i = 0; i < this.environment.flywheels.length; i++) {
@@ -4587,15 +4788,27 @@
             this.checkLevelCompletion();
             return;
           }
+          if (currentLvl.isSilentLevel && this.adjustmentsLeft <= 0 && !this.environment.getNetworkSummary().allSynced) {
+            this.audio.playCriticalFailure();
+            this.triggerEndScreen(
+              false,
+              "You ran out of adjustment opportunities before syncing all four flywheel networks!",
+              "OUT OF ADJUSTMENTS!",
+              "Silent Jungle Failed!"
+            );
+            return;
+          }
           if (this.level2Countdown <= 0) {
             this.audio.playCriticalFailure();
             this.triggerEndScreen(
               false,
-              currentLvl.isWatchersLevel
-                ? "Time expired before all three coupled flywheels stabilized!"
-                : "The countdown expired before both coupled flywheels stabilized!",
+              currentLvl.isSilentLevel
+                ? "Time expired before all four flywheels stabilized in the Silent Jungle!"
+                : (currentLvl.isWatchersLevel
+                  ? "Time expired before all three coupled flywheels stabilized!"
+                  : "The countdown expired before both coupled flywheels stabilized!"),
               "TIME EXPIRED!",
-              currentLvl.isWatchersLevel ? "Watchers Overran!" : "Twin Vines Unstable!"
+              currentLvl.isSilentLevel ? "Silent Jungle Overrun!" : (currentLvl.isWatchersLevel ? "Watchers Overran!" : "Twin Vines Unstable!")
             );
             return;
           }
@@ -4701,7 +4914,8 @@
         ctx,
         this.elapsed,
         clamp(this.tachometer.needleRpm / CONFIG.MAX_RPM, 0, 1),
-        this.tachometer.overheated
+        this.tachometer.overheated,
+        this.environment.inCamoZone
       );
 
       this.tachometer.render(ctx, this.elapsed, this.isFever);
