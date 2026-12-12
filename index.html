@@ -64,15 +64,39 @@
         <span id="level-banner-title" class="level-banner-title">Emerald Canopy Gate</span>
       </div>
 
-      <!-- Touch & Mouse Friendly Rev Pedal / Action Bar during Play -->
+      <!-- Touch & Mouse Friendly Controls Dock during Play -->
       <div id="play-controls" class="play-controls hidden">
+        <div class="color-switch-bar" id="pigment-switch-bar" role="group" aria-label="Pigment Color Switch Buttons">
+          <button class="color-switch-btn active" type="button" data-zone="emerald" title="Shift to Emerald (1)">
+            <span class="cs-dot cs-emerald"></span>
+            <span class="cs-label">EMERALD</span>
+            <kbd>1</kbd>
+          </button>
+          <button class="color-switch-btn" type="button" data-zone="amber" title="Shift to Amber (2)">
+            <span class="cs-dot cs-amber"></span>
+            <span class="cs-label">AMBER</span>
+            <kbd>2</kbd>
+          </button>
+          <button class="color-switch-btn" type="button" data-zone="magenta" title="Shift to Magenta (3)">
+            <span class="cs-dot cs-magenta"></span>
+            <span class="cs-label">MAGENTA</span>
+            <kbd>3</kbd>
+          </button>
+          <button class="color-switch-btn" type="button" data-zone="cyan" title="Shift to Cyan (4)">
+            <span class="cs-dot cs-cyan"></span>
+            <span class="cs-label">CYAN</span>
+            <kbd>4</kbd>
+          </button>
+        </div>
+
         <button id="btn-rev-pedal" class="rev-pedal" type="button" aria-label="Hold to Rev Tachometer">
           <span class="rev-pedal-glow"></span>
           <span class="rev-pedal-title">HOLD TO REV</span>
-          <span class="rev-pedal-sub">SPACE / W / ↑ / RIGHT-CLICK</span>
+          <span class="rev-pedal-sub">SPACE / RIGHT-CLICK / DRAG DIAL</span>
         </button>
+
         <div class="aim-hint-badge" id="aim-hint-badge">
-          <kbd>A</kbd><kbd>D</kbd> WALKWAY &bull; CLICK BUGS TO SNAP &bull; <kbd>F</kbd> AUTO-SNAP
+          <kbd>WASD</kbd>/<kbd>ARROWS</kbd> MOVE &amp; JUMP &bull; <kbd>E</kbd>/CLICK FLYWHEEL &bull; CLICK BUGS TO SNAP
         </div>
       </div>
 
@@ -143,40 +167,38 @@
 
           <div class="instructions-grid">
             <div class="inst-block">
-              <h3>1. Rev the Tachometer</h3>
+              <h3>1. Move &amp; Jump (WASD / Arrows)</h3>
               <p>
-                Hold <kbd>Space</kbd>, <kbd>W</kbd>, <kbd>↑</kbd>, <strong>Right-Click</strong>, or the on-screen
-                <strong>HOLD TO REV</strong> pedal to spin the needle clockwise. Release to let RPM coast back down
-                (hold <kbd>S</kbd> or <kbd>↓</kbd> to brake fast).
+                Use <kbd>A</kbd>/<kbd>D</kbd> or <kbd>←</kbd>/<kbd>→</kbd> to move across the <strong>Central Walkway</strong>
+                and <kbd>W</kbd>/<kbd>↑</kbd> to jump onto <strong>Platforms</strong> (bounce high on mushroom pads!).
+                Press <kbd>S</kbd>/<kbd>↓</kbd> to drop down.
               </p>
             </div>
 
             <div class="inst-block">
-              <h3>2. Match the Spectrum</h3>
+              <h3>2. Pigment-Shift Tachometer</h3>
               <p>
-                As the needle climbs, Camo shifts skin color across four RPM zones:
-                <span class="tag tag-emerald">Emerald</span>
-                <span class="tag tag-amber">Amber</span>
-                <span class="tag tag-magenta">Magenta</span>
-                <span class="tag tag-cyan">Cyan</span>.
+                <strong>Drag or click the Tachometer dial</strong>, click the <strong>Color-Switch Buttons</strong>
+                (<kbd>1</kbd>–<kbd>4</kbd>), scroll, or hold <kbd>Space</kbd> / <strong>Right-Click</strong> to shift
+                between <span class="tag tag-emerald">Emerald</span> <span class="tag tag-amber">Amber</span>
+                <span class="tag tag-magenta">Magenta</span> <span class="tag tag-cyan">Cyan</span>.
               </p>
             </div>
 
             <div class="inst-block">
-              <h3>3. Walkway, Obstacles &amp; Snap</h3>
+              <h3>3. Flywheel Networks &amp; Snap</h3>
               <p>
-                Move along the <strong>Central Walkway</strong> with <kbd>A</kbd>/<kbd>D</kbd> or <kbd>←</kbd>/<kbd>→</kbd>
-                to angle shots around <strong>Jungle Obstacles</strong>. <strong>Click / Tap</strong> bugs (or press
-                <kbd>F</kbd>) to snap!
+                <strong>Click any Flywheel</strong> (or press <kbd>E</kbd> nearby) to surge the network, calm
+                <strong>Sound-Sensitive Sentries</strong>, and slow bugs! <strong>Left-Click / Tap</strong> bugs (or
+                press <kbd>F</kbd>) to snap around <strong>Obstacles</strong>.
               </p>
             </div>
 
             <div class="inst-block">
-              <h3>4. Sentries, Eyes &amp; 5 Levels</h3>
+              <h3>4. Hazards &amp; 5 Levels</h3>
               <p>
-                High RPM noise alerts <strong>Sound-Sensitive Sentries</strong>! Watch hidden
-                <strong>Predator Eyes</strong> in the foliage, dodge <strong>Shadow Wasps</strong>, and clear all
-                <strong>5 Chromatic Levels</strong>.
+                Avoid <strong>Overheating</strong> past 8800 RPM, thorny brambles, and <strong>Shadow Wasps</strong>.
+                Watch hidden <strong>Predator Eyes</strong> and clear all <strong>5 Chromatic Levels</strong>!
               </p>
             </div>
           </div>

@@ -250,7 +250,7 @@ body {
 
 .play-controls {
   position: absolute;
-  bottom: clamp(12px, 2.4vh, 24px);
+  bottom: clamp(10px, 2.2vh, 22px);
   right: clamp(12px, 2.5vw, 28px);
   display: flex;
   flex-direction: column;
@@ -258,6 +258,86 @@ body {
   gap: 8px;
   pointer-events: none;
   z-index: 10;
+}
+
+.color-switch-bar {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px;
+  border-radius: 16px;
+  background: rgba(4, 24, 18, 0.82);
+  border: 1.5px solid rgba(114, 255, 200, 0.28);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.45);
+}
+
+.color-switch-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border-radius: 11px;
+  border: 1.5px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--text-main);
+  font-family: inherit;
+  font-size: 0.74rem;
+  font-weight: 800;
+  cursor: pointer;
+  transition: transform 0.12s ease, border-color 0.15s ease, box-shadow 0.15s ease, background 0.15s ease, opacity 0.15s ease;
+}
+
+.color-switch-btn:hover {
+  transform: translateY(-2px);
+  background: rgba(255, 255, 255, 0.13);
+}
+
+.color-switch-btn:active {
+  transform: scale(0.95);
+}
+
+.color-switch-btn.active {
+  background: rgba(255, 255, 255, 0.18);
+  border-color: #fff;
+  box-shadow: 0 0 16px rgba(114, 255, 200, 0.45);
+}
+
+.color-switch-btn.locked {
+  opacity: 0.42;
+  cursor: not-allowed;
+  filter: grayscale(0.75);
+}
+
+.color-switch-bar.invalid-shake {
+  animation: shakeInvalid 0.3s ease;
+  border-color: var(--coral);
+}
+
+@keyframes shakeInvalid {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-5px); }
+  75% { transform: translateX(5px); }
+}
+
+.cs-dot {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.cs-emerald { background: var(--emerald); box-shadow: 0 0 8px var(--emerald); }
+.cs-amber { background: var(--amber); box-shadow: 0 0 8px var(--amber); }
+.cs-magenta { background: var(--magenta); box-shadow: 0 0 8px var(--magenta); }
+.cs-cyan { background: var(--cyan); box-shadow: 0 0 8px var(--cyan); }
+
+.rev-pedal.locked {
+  opacity: 0.48;
+  cursor: not-allowed;
+  border-color: var(--coral);
 }
 
 .rev-pedal {
@@ -707,6 +787,15 @@ kbd {
 
   .aim-hint-badge {
     display: none;
+  }
+
+  .cs-label,
+  .color-switch-btn kbd {
+    display: none;
+  }
+
+  .color-switch-btn {
+    padding: 8px;
   }
 
   .play-controls {
