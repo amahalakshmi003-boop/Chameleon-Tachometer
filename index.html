@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>G0953: Chameleon Tachometer</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div id="game-app" class="game-app" data-state="menu">
+    <!-- Responsive HTML5 Canvas Stage -->
+    <main class="game-stage" id="game-stage" aria-label="G0953 Chameleon Tachometer Game Stage">
+      <canvas id="game-canvas" width="1280" height="720"></canvas>
+
+      <!-- In-Game HUD Overlay -->
+      <header id="hud-overlay" class="hud-overlay hidden" aria-live="polite">
+        <div class="hud-group hud-left">
+          <div class="hud-pill score-pill">
+            <span class="hud-label">SCORE</span>
+            <span id="hud-score" class="hud-value">0</span>
+          </div>
+          <div class="hud-pill combo-pill" id="hud-combo-pill">
+            <span class="hud-label">COMBO</span>
+            <span id="hud-combo" class="hud-value">x1</span>
+          </div>
+          <div class="hud-pill fever-pill" id="hud-fever-pill">
+            <span class="hud-label">PRISM</span>
+            <div class="fever-bar-track" aria-hidden="true">
+              <div id="hud-fever-bar" class="fever-bar-fill"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="hud-group hud-center">
+          <div class="hud-pill wave-pill">
+            <span class="hud-label">CANOPY</span>
+            <span id="hud-wave" class="hud-value">LVL 1</span>
+          </div>
+        </div>
+
+        <div class="hud-group hud-right">
+          <div class="hud-pill lives-pill" aria-label="Canopy Leaves Remaining">
+            <span class="hud-label">LEAVES</span>
+            <div id="hud-lives" class="lives-icons"></div>
+          </div>
+          <button id="btn-mute" class="icon-btn" type="button" title="Toggle Sound (M)" aria-label="Toggle Sound">
+            <span id="mute-icon">🔊</span>
+          </button>
+          <button id="btn-pause" class="icon-btn" type="button" title="Pause Game (P / Esc)" aria-label="Pause Game">
+            <span>❚❚</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- Touch & Mouse Friendly Rev Pedal / Action Bar during Play -->
+      <div id="play-controls" class="play-controls hidden">
+        <button id="btn-rev-pedal" class="rev-pedal" type="button" aria-label="Hold to Rev Tachometer">
+          <span class="rev-pedal-glow"></span>
+          <span class="rev-pedal-title">HOLD TO REV</span>
+          <span class="rev-pedal-sub">SPACE / W / ↑ / RIGHT-CLICK</span>
+        </button>
+        <div class="aim-hint-badge" id="aim-hint-badge">
+          CLICK / TAP BUGS TO SNAP TONGUE &bull; <kbd>F</kbd> AUTO-SNAP
+        </div>
+      </div>
+
+      <!-- Main Menu Screen -->
+      <section id="menu-screen" class="overlay-screen" role="dialog" aria-labelledby="game-title">
+        <div class="menu-card glass-panel">
+          <div class="title-badge">SPECIMEN G0953 &bull; CHROMATIC EDITION</div>
+          <h1 id="game-title" class="game-title">
+            <span class="title-code">G0953:</span>
+            <span class="title-main">Chameleon Tachometer</span>
+          </h1>
+          <p class="game-subtitle">
+            Rev your chromatic dial to match the wild canopy spectrum and snap every exotic bug before it escapes!
+          </p>
+
+          <div class="color-spectrum-strip" aria-hidden="true">
+            <span class="swatch swatch-emerald" title="Emerald 1-3k RPM"></span>
+            <span class="swatch swatch-amber" title="Amber 3-5k RPM"></span>
+            <span class="swatch swatch-magenta" title="Magenta 5-7k RPM"></span>
+            <span class="swatch swatch-cyan" title="Cyan 7-8.8k RPM"></span>
+          </div>
+
+          <div class="highscore-banner">
+            <span class="hs-label">BEST CANOPY SCORE</span>
+            <span id="menu-highscore" class="hs-value">0</span>
+          </div>
+
+          <nav class="menu-actions" aria-label="Main Menu">
+            <button id="btn-play" class="jungle-btn btn-primary" type="button">
+              <span class="btn-icon">▶</span>
+              <span>Play</span>
+            </button>
+            <button id="btn-instructions" class="jungle-btn btn-secondary" type="button">
+              <span class="btn-icon">?</span>
+              <span>Instructions</span>
+            </button>
+            <button id="btn-exit" class="jungle-btn btn-danger" type="button">
+              <span class="btn-icon">✕</span>
+              <span>Exit</span>
+            </button>
+          </nav>
+
+          <div class="menu-footer">
+            <button id="btn-menu-mute" class="text-toggle-btn" type="button">
+              Sound: <strong id="menu-sound-state">ON</strong>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Instructions Screen -->
+      <section id="instructions-screen" class="overlay-screen hidden" role="dialog" aria-labelledby="instructions-title">
+        <div class="modal-card glass-panel">
+          <h2 id="instructions-title" class="modal-title">How to Play</h2>
+
+          <div class="instructions-grid">
+            <div class="inst-block">
+              <h3>1. Rev the Tachometer</h3>
+              <p>
+                Hold <kbd>Space</kbd>, <kbd>W</kbd>, <kbd>↑</kbd>, <strong>Right-Click</strong>, or the on-screen
+                <strong>HOLD TO REV</strong> pedal to spin the needle clockwise. Release to let RPM coast back down
+                (hold <kbd>S</kbd> or <kbd>↓</kbd> to brake fast).
+              </p>
+            </div>
+
+            <div class="inst-block">
+              <h3>2. Match the Spectrum</h3>
+              <p>
+                As the needle climbs, Camo shifts skin color across four RPM zones:
+                <span class="tag tag-emerald">Emerald</span>
+                <span class="tag tag-amber">Amber</span>
+                <span class="tag tag-magenta">Magenta</span>
+                <span class="tag tag-cyan">Cyan</span>.
+              </p>
+            </div>
+
+            <div class="inst-block">
+              <h3>3. Snap &amp; Combo</h3>
+              <p>
+                <strong>Left-Click / Tap</strong> anywhere in the jungle (or press <kbd>F</kbd> / <kbd>Enter</kbd>)
+                to launch Camo's tongue! Matching colors score huge combos and charge <strong>Prism Fever</strong>.
+              </p>
+            </div>
+
+            <div class="inst-block">
+              <h3>4. Watch Redline &amp; Wasps</h3>
+              <p>
+                Don't hold past <strong>8800 RPM</strong> for too long or the tachometer overheats! Avoid snapping
+                dark <strong>Shadow Wasps</strong>, and don't let chromatic bugs escape past the canopy edge.
+              </p>
+            </div>
+          </div>
+
+          <div class="modal-actions">
+            <button id="btn-inst-play" class="jungle-btn btn-primary" type="button">Start Hunting</button>
+            <button id="btn-inst-back" class="jungle-btn btn-secondary" type="button">Back to Menu</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Pause Screen -->
+      <section id="pause-screen" class="overlay-screen hidden" role="dialog" aria-labelledby="pause-title">
+        <div class="modal-card glass-panel compact-card">
+          <h2 id="pause-title" class="modal-title">Canopy Paused</h2>
+          <p class="modal-subtitle">Camo is resting on the branch.</p>
+          <div class="menu-actions">
+            <button id="btn-resume" class="jungle-btn btn-primary" type="button">Resume</button>
+            <button id="btn-restart-pause" class="jungle-btn btn-secondary" type="button">Restart</button>
+            <button id="btn-quit-menu" class="jungle-btn btn-danger" type="button">Main Menu</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Game Over Screen -->
+      <section id="gameover-screen" class="overlay-screen hidden" role="dialog" aria-labelledby="gameover-title">
+        <div class="modal-card glass-panel compact-card">
+          <div class="title-badge">EXPEDITION COMPLETE</div>
+          <h2 id="gameover-title" class="modal-title">Canopy Overrun!</h2>
+
+          <div class="stats-grid">
+            <div class="stat-box">
+              <span class="stat-label">FINAL SCORE</span>
+              <span id="go-score" class="stat-val">0</span>
+            </div>
+            <div class="stat-box">
+              <span class="stat-label">BEST SCORE</span>
+              <span id="go-best" class="stat-val">0</span>
+            </div>
+            <div class="stat-box">
+              <span class="stat-label">MAX COMBO</span>
+              <span id="go-combo" class="stat-val">x1</span>
+            </div>
+            <div class="stat-box">
+              <span class="stat-label">BUGS CAUGHT</span>
+              <span id="go-caught" class="stat-val">0</span>
+            </div>
+          </div>
+
+          <div class="menu-actions">
+            <button id="btn-play-again" class="jungle-btn btn-primary" type="button">Play Again</button>
+            <button id="btn-go-menu" class="jungle-btn btn-secondary" type="button">Main Menu</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Exit Screen -->
+      <section id="exit-screen" class="overlay-screen hidden" role="dialog" aria-labelledby="exit-title">
+        <div class="modal-card glass-panel compact-card">
+          <div class="title-badge">SESSION CLOSED</div>
+          <h2 id="exit-title" class="modal-title">Thanks for Visiting the Jungle!</h2>
+          <p class="modal-subtitle">
+            Camo has camouflaged into the emerald leaves. You may close this browser tab or jump back in anytime.
+          </p>
+          <div class="menu-actions">
+            <button id="btn-reenter" class="jungle-btn btn-primary" type="button">Return to Main Menu</button>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script src="game.js"></script>
+</body>
+</html>
